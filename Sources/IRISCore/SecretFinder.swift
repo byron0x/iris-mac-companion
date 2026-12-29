@@ -111,12 +111,17 @@ public final class SecretSearchControl: @unchecked Sendable {
 /// Reads text the core cannot read itself: pictures and scanned pages (Vision), PDF text (PDFKit),
 /// RTF and Word 97 files (AppKit). Implementations must never use the network.
 public protocol SecretMediaReader: Sendable {
+    /// A quick first reading of a picture: less exact, but ready at once. Nil when it failed.
+    func quickPictureText(_ data: Data) -> String?
     /// Text recognised in a picture, or nil when the picture could not be read.
     func pictureText(_ data: Data, control: SecretSearchControl) -> String?
     /// Text of a PDF, with scanned pages recognised. `unreadPages` counts pages left out.
     func pdfText(_ data: Data, control: SecretSearchControl) -> (text: String, unreadPages: Int)?
     /// Text of an RTF, RTFD (its TXT.rtf) or .doc file.
     func richText(_ data: Data, type: String) -> String?
+}
+public extension SecretMediaReader {
+    func quickPictureText(_ data: Data) -> String? { nil }
 }
 
 /// What a finding's file looked like when it was checked, so Delete can refuse a file that changed.
@@ -181,6 +186,8 @@ public final class SecretSearch: @unchecked Sendable {
     private var state = SecretScanProgress()
     private var lastProgress = Date.distantPast
     private var seen = Set<FileID>()
+    /// What the quick reading saw in pictures that still need the exact one. Kinds and hints, never words.
+    private var firstReading: [String: [SecretMatch]] = [:]
 
     struct FileID: Hashable { let device: UInt64; let inode: UInt64 }
     struct Candidate { let url: URL; let type: SecretFileType; let modified: Date?; let rank: Int }
@@ -197,28 +204,41 @@ public final class SecretSearch: @unchecked Sendable {
             if documents.count > limits.maxDocuments { add(skipped: documents.count - limits.maxDocuments); documents.removeLast(documents.count - limits.maxDocuments) }
             pictures.sort { ($0.rank, -($0.modified?.timeIntervalSince1970 ?? 0)) < ($1.rank, -($1.modified?.timeIntervalSince1970 ?? 0)) }
             if pictures.count > limits.maxPictures { add(skipped: pictures.count - limits.maxPictures); pictures.removeLast(pictures.count - limits.maxPictures) }
-            documents.sort { $0.rank < $1.rank }
+            // PDFs last: a scanned page may have to wait for text recognition, and nothing else should.
+            documents.sort { ($0.type == .pdf ? 1 : 0, $0.rank) < ($1.type == .pdf ? 1 : 0, $1.rank) }
             update { $0.total = documents.count + pictures.count }
 
             let group = DispatchGroup()
             let slots = DispatchSemaphore(value: max(1, limits.pictureWorkers))
             let queue = DispatchQueue(label: "io.undercoveriris.secret-pictures", qos: .utility, attributes: .concurrent)
             if reader != nil {
-                queue.async(group: group) { [self] in
-                    for picture in pictures {
+                // Every picture is read quickly first, so what is plain to see is found at once. The rest is
+                // then read exactly, which waits for macOS the first time.
+                let open = OpenPictures()
+                @Sendable func each(_ list: [Candidate], _ body: @escaping @Sendable (Candidate) -> Void) {
+                    let step = DispatchGroup()
+                    for picture in list {
                         slots.wait()
                         if control.isCancelled { slots.signal(); break }
-                        queue.async(group: group) { [self] in
+                        queue.async(group: step) {
                             defer { slots.signal() }
-                            Self.withoutDownloads { check(picture) }
+                            autoreleasepool { Self.withoutDownloads { body(picture) } }
                         }
                     }
+                    step.wait()
+                }
+                let all = pictures
+                queue.async(group: group) { [self] in
+                    each(all) { [self] picture in if !check(picture, quickly: true) { open.add(picture) } }
+                    flush()
+                    each(open.sorted()) { [self] picture in check(picture) }
                 }
             } else if !pictures.isEmpty { add(skipped: pictures.count) }
             for document in documents {
                 if control.isCancelled { break }
-                autoreleasepool { check(document) }
+                autoreleasepool { _ = check(document) }
             }
+            flush()
             group.wait()
             lock.lock(); defer { lock.unlock() }
             outcome.result.cancelled = control.isCancelled
@@ -304,10 +324,11 @@ public final class SecretSearch: @unchecked Sendable {
 
     // MARK: Checking one file
 
-    func check(_ candidate: Candidate) {
-        guard !control.isCancelled else { return }
+    /// Returns false when a quick reading settled nothing and the picture still needs the exact one.
+    @discardableResult func check(_ candidate: Candidate, quickly: Bool = false) -> Bool {
+        guard !control.isCancelled else { return true }
         let url = candidate.url, name = url.lastPathComponent
-        update { $0.current = name }
+        update { $0.current = url.deletingLastPathComponent().lastPathComponent }
         var file = SecretFile.Read()
         defer { file.wipe() }
         let status = url.hasDirectoryPath
@@ -315,16 +336,30 @@ public final class SecretSearch: @unchecked Sendable {
             : SecretFile.read(url, limit: candidate.type.sizeLimit, headOnly: candidate.type == .walletFile, into: &file)
         switch status {
         case .ok: break
-        case .notDownloaded: lock.lock(); outcome.notDownloaded += 1; outcome.result.skipped += 1; lock.unlock(); finish(candidate, read: false); return
-        case .tooLarge, .unreadable: add(skipped: 1); finish(candidate, read: false); return
+        case .notDownloaded: lock.lock(); outcome.notDownloaded += 1; outcome.result.skipped += 1; lock.unlock(); finish(candidate, read: false); return true
+        case .tooLarge, .unreadable: add(skipped: 1); finish(candidate, read: false); return true
         }
         var matches: [SecretMatch] = []
         var partial = false
         switch candidate.type {
         case .richText, .pdf, .picture:
-            guard let reader else { add(skipped: 1); finish(candidate, read: false); return }
+            guard let reader else { add(skipped: 1); finish(candidate, read: false); return true }
             if candidate.type == .picture {
-                if let text = reader.pictureText(file.bytes, control: control) { matches += SecretFinder.matches(in: text, fileName: name, recognized: true) } else { partial = true }
+                func quick() -> [SecretMatch] { reader.quickPictureText(file.bytes).map { SecretFinder.matches(in: $0, fileName: name, recognized: true) } ?? [] }
+                if quickly {
+                    matches = quick()
+                    guard matches.contains(where: { $0.confidence == .certain }) else {
+                        lock.lock(); firstReading[url.path] = matches; lock.unlock()
+                        return false
+                    }
+                } else if let text = reader.pictureText(file.bytes, control: control) {
+                    matches = SecretFinder.matches(in: text, fileName: name, recognized: true)
+                } else {
+                    // The exact reading failed: what the quick one saw still counts, and the picture counts as not fully read.
+                    lock.lock(); let seen = firstReading[url.path]; lock.unlock()
+                    matches = seen ?? quick()
+                    partial = true
+                }
             } else if candidate.type == .pdf {
                 if let result = reader.pdfText(file.bytes, control: control) {
                     matches += SecretFinder.matches(in: result.text, fileName: name, recognized: true)
@@ -352,10 +387,23 @@ public final class SecretSearch: @unchecked Sendable {
                     let finding = SecretFinding(url: url, kind: match.kind, confidence: match.confidence, hint: match.hint, inPicture: candidate.type == .picture, modified: candidate.modified, size: file.size)
                     outcome.result.findings.append(finding); outcome.fingerprints[finding.id] = fingerprint
                 }
+                state.found += 1
                 lock.unlock()
             }
         }
         finish(candidate, read: !partial)
+        return true
+    }
+
+    /// Pictures the quick reading left open, kept in the order they were listed in.
+    final class OpenPictures: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [Candidate] = []
+        func add(_ picture: Candidate) { lock.lock(); list.append(picture); lock.unlock() }
+        func sorted() -> [Candidate] {
+            lock.lock(); defer { lock.unlock() }
+            return list.sorted { ($0.rank, -($0.modified?.timeIntervalSince1970 ?? 0)) < ($1.rank, -($1.modified?.timeIntervalSince1970 ?? 0)) }
+        }
     }
 
     /// The formats the core reads itself. Returns the matches and whether part of the file could not be read.
@@ -397,6 +445,8 @@ public final class SecretSearch: @unchecked Sendable {
         if candidate.type == .picture { outcome.result.picturesChecked += 1 } else { outcome.result.filesChecked += 1 }
         lock.unlock()
     }
+    /// Sends the progress as it is now: `update` leaves out changes that follow each other closely.
+    func flush() { lock.lock(); lastProgress = Date(); let snapshot = state; lock.unlock(); progress(snapshot) }
     func add(skipped count: Int) { lock.lock(); outcome.result.skipped += count; lock.unlock() }
     func update(_ change: (inout SecretScanProgress) -> Void) {
         lock.lock()

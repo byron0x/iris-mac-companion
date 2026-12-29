@@ -31,7 +31,7 @@ public enum PhotosScreenshots {
     }
 
     /// Reads up to `limit` screenshots, newest first. Call off the main thread.
-    public static func search(reader: CompanionMediaReader, control: SecretSearchControl, limit: Int = 2_000, progress: (Int) -> Void = { _ in }) -> Outcome {
+    public static func search(reader: CompanionMediaReader, control: SecretSearchControl, limit: Int = 2_000, progress: (_ checked: Int, _ total: Int, _ found: Int) -> Void = { _, _, _ in }) -> Outcome {
         var outcome = Outcome()
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard status == .authorized || status == .limited else { outcome.denied = true; return outcome }
@@ -45,22 +45,45 @@ public enum PhotosScreenshots {
         request.isSynchronous = true
         request.deliveryMode = .highQualityFormat
         request.resizeMode = .exact
-        for index in 0..<assets.count {
-            if control.isCancelled { break }
-            let asset = assets.object(at: index)
+        func picture(_ asset: PHAsset) -> CGImage? {
             var image: CGImage?
             var inCloud = false
             PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 2_400, height: 2_400), contentMode: .aspectFit, options: request) { picture, info in
                 inCloud = (info?[PHImageResultIsInCloudKey] as? Bool) == true
                 image = picture?.cgImage(forProposedRect: nil, context: nil, hints: nil)
             }
+            guard let image, !inCloud || image.width >= 600 else { return nil }
+            return image
+        }
+        func matches(_ text: String?) -> [SecretMatch] { text.map { SecretFinder.summarize(SecretFinder.matches(in: $0, fileName: "Screenshot", recognized: true)) } ?? [] }
+        func settle(_ asset: PHAsset, _ found: [SecretMatch]) {
             outcome.checked += 1
-            progress(outcome.checked)
-            guard let image, !inCloud || image.width >= 600, let text = CompanionMediaReader.recognize(image, control: control, gate: reader.recognition) else { outcome.unreadable += 1; continue }
-            let found = SecretFinder.summarize(SecretFinder.matches(in: text, fileName: "Screenshot", recognized: true))
-            guard !found.isEmpty, let url = URL(string: scheme + "://asset/" + (asset.localIdentifier.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) else { continue }
-            for match in found {
-                outcome.findings.append(SecretFinding(url: url, kind: match.kind, confidence: match.confidence, hint: match.hint, inPicture: true, modified: asset.creationDate, size: 0))
+            if !found.isEmpty, let url = URL(string: scheme + "://asset/" + (asset.localIdentifier.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) {
+                files += 1
+                for match in found {
+                    outcome.findings.append(SecretFinding(url: url, kind: match.kind, confidence: match.confidence, hint: match.hint, inPicture: true, modified: asset.creationDate, size: 0))
+                }
+            }
+            progress(outcome.checked, assets.count, files)
+        }
+        // As with files: a quick reading of every screenshot first, then an exact one of those it did not settle.
+        var files = 0, open: [(Int, [SecretMatch])] = []
+        progress(0, assets.count, 0)
+        for index in 0..<assets.count {
+            if control.isCancelled { return outcome }
+            autoreleasepool {
+                let asset = assets.object(at: index)
+                guard let image = picture(asset) else { outcome.unreadable += 1; settle(asset, []); return }
+                let quick = matches(CompanionMediaReader.quickText(image))
+                if quick.contains(where: { $0.confidence == .certain }) { settle(asset, quick) } else { open.append((index, quick)) }
+            }
+        }
+        for (index, quick) in open {
+            if control.isCancelled { return outcome }
+            autoreleasepool {
+                let asset = assets.object(at: index)
+                if let image = picture(asset), let text = CompanionMediaReader.recognize(image, control: control, gate: reader.recognition) { settle(asset, matches(text)) }
+                else if !control.isCancelled { outcome.unreadable += 1; settle(asset, quick) }
             }
         }
         return outcome

@@ -4,6 +4,7 @@ import CoreGraphics
 import CoreText
 import ImageIO
 import Compression
+import Security
 import IRISCore
 import IRISChecks
 
@@ -351,6 +352,56 @@ final class PrivateChecks {
         try checkEqual(missing.result.unreadableFolders.count, 1)
     }
 
+    /// The first exact reading can wait minutes for macOS, or fail. What is plain to see must not wait for it.
+    func testQuickReadingComesFirstAndSurvivesAFailure() throws {
+        final class SlowReader: SecretMediaReader, @unchecked Sendable {
+            let release = DispatchSemaphore(value: 0), quick: [Data: String], exact: [Data: String]
+            private let lock = NSLock()
+            private var asked: [Data] = []
+            init(quick: [Data: String], exact: [Data: String]) { self.quick = quick; self.exact = exact }
+            var exactly: [Data] { lock.lock(); defer { lock.unlock() }; return asked }
+            func quickPictureText(_ data: Data) -> String? { quick[data] }
+            func pictureText(_ data: Data, control: SecretSearchControl) -> String? {
+                lock.lock(); asked.append(data); lock.unlock()
+                release.wait(); release.signal()
+                return exact[data]
+            }
+            func pdfText(_ data: Data, control: SecretSearchControl) -> (text: String, unreadPages: Int)? { nil }
+            func richText(_ data: Data, type: String) -> String? { nil }
+        }
+        let root = try scratch("quick")
+        let words = PublishedVectors.bip39[15].split(separator: " ").map(String.init), phrase = words.joined(separator: " ")
+        var slipped = words; slipped[3] = words[4]
+        let pictures: [String: Data] = Dictionary(uniqueKeysWithValues: ["clear.png", "faint.png", "failed.png", "holiday.png"].map { ($0, Data($0.utf8)) })
+        for (name, data) in pictures { try data.write(to: root.appendingPathComponent(name)) }
+        for index in 0..<5 { try Data("note \(index): \(index == 0 ? phrase : "milk")".utf8).write(to: root.appendingPathComponent("note\(index).txt")) }
+        let reader = SlowReader(
+            quick: [pictures["clear.png"]!: phrase, pictures["faint.png"]!: "", pictures["failed.png"]!: slipped.joined(separator: " "), pictures["holiday.png"]!: "beach"],
+            exact: [pictures["faint.png"]!: phrase, pictures["holiday.png"]!: "beach"])
+        let seen = ProgressLog(), finished = DispatchSemaphore(value: 0)
+        var outcome = SecretSearchOutcome()
+        DispatchQueue.global().async {
+            outcome = SecretSearch(roots: [root], reader: reader, control: SecretSearchControl(), progress: { seen.add($0) }).run()
+            finished.signal()
+        }
+        // While the exact reading waits: all five notes and the clear picture are counted, both finds reported.
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, !(seen.items.last.map { $0.checked == 6 && $0.found == 2 } ?? false) { Thread.sleep(forTimeInterval: 0.02) }
+        try checkEqual(seen.items.last?.checked, 6)
+        try checkEqual(seen.items.last?.total, 9)
+        try checkEqual(seen.items.last?.found, 2)
+        try checkTrue(finished.wait(timeout: .now()) == .timedOut)
+        reader.release.signal()
+        try checkTrue(finished.wait(timeout: .now() + 5) == .success)
+        let found = Dictionary(uniqueKeysWithValues: outcome.result.findings.map { ($0.url.lastPathComponent, $0.confidence) })
+        try checkEqual(found, ["note0.txt": .certain, "clear.png": .certain, "faint.png": .certain, "failed.png": .likely])
+        try checkFalse(reader.exactly.contains(pictures["clear.png"]!))
+        // The picture that could not be read exactly is reported as not fully read.
+        try checkEqual(outcome.result.picturesChecked, 3)
+        try checkEqual(outcome.result.skipped, 1)
+        try checkEqual(seen.items.last?.checked, 9)
+    }
+
     func testCancelStopsWithinASecond() throws {
         let root = try scratch("cancel")
         let filler = String(repeating: "Ordinary words about the weather and the garden. ", count: 1_000)
@@ -469,18 +520,24 @@ final class PrivateChecks {
         // 1. A fake "Ledger Wallet" signed with a home-made certificate that claims Ledger's name and team.
         //    The key is made here, lives in this temporary folder and never enters a keychain.
         if let fake = try makeSelfSignedApp(in: root, name: "Ledger Wallet", bundleID: "com.ledger.live", team: "X6LFS5BQKN") {
-            try checkEqual(run("/usr/bin/codesign", ["--verify", "--strict", fake.path]), 0) // macOS calls the signature intact
+            // Newer macOS calls this signature intact, older macOS may refuse it. IRIS must see a fake either way.
+            let accepted = try run("/usr/bin/codesign", ["--verify", "--strict", fake.path]) == 0
+            var code: SecStaticCode?
+            _ = SecStaticCodeCreateWithPath(fake as CFURL, [], &code)
+            let status = code.map { SecStaticCodeCheckValidity($0, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate), nil) }
             let signature = WalletAppCheck.signature(of: fake, teams: ["X6LFS5BQKN"])
-            try checkEqual(signature.state, .untrusted)
+            print("NOTE: this macOS \(accepted ? "accepts" : "refuses") the home-made signature (status \(status ?? 0)); IRIS reads it as \(signature.state).")
+            let expected: WalletApps.Signature.State = accepted ? .untrusted : .broken
+            try checkEqual(signature.state, expected)
             try checkTrue(signature.verifiedTeam == nil && signature.teamID == nil && signature.authority == nil)
             let result = try unwrap(WalletAppCheck.check(fake))
             try checkEqual(result.verdict, .wrongSigner)
-            try checkEqual(result.signedBy, "Not signed by a developer Apple knows")
+            try checkEqual(result.signedBy, WalletApps.signerDescription(.init(state: expected)))
             // A custom Finder icon or another extra file in the app's top folder never makes a fake look better.
             for extra in ["Icon\r", "notes.txt"] {
                 let file = fake.appendingPathComponent(extra)
                 try Data().write(to: file)
-                try checkEqual(WalletAppCheck.signature(of: fake, teams: ["X6LFS5BQKN"]).state, .untrusted)
+                try checkEqual(WalletAppCheck.signature(of: fake, teams: ["X6LFS5BQKN"]).state, expected)
                 try checkEqual(try unwrap(WalletAppCheck.check(fake)).verdict, .wrongSigner)
                 try FileManager.default.removeItem(at: file)
             }
@@ -783,6 +840,7 @@ extension PrivateChecks {
             ("Default folders, Photos names and Delete choices shared with the screens", testFoldersAndChoicesTheScreensRelyOn),
             ("Pictures in several fonts and on a dark background", testPicturesInSeveralFontsAndDarkMode),
             ("Search counts what it skips and never leaks a phrase", testSearchCountsSkipsAndNeverLeaks),
+            ("Quick reading comes first and survives a failure", testQuickReadingComesFirstAndSurvivesAFailure),
             ("Cancel stops the search within a second", testCancelStopsWithinASecond),
             ("Delete removes only the unchanged, checked file", testDeleteOnlyTheCheckedFile),
             ("Wallet app verdicts never accuse on weak evidence", testWalletVerdicts),

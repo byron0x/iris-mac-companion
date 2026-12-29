@@ -78,8 +78,17 @@ struct SecretsScreen: View {
                     if progress.pictures > 0 { Text(Words.amount(progress.pictures, "picture", "pictures")).iris(.code, 15).foregroundStyle(palette.lav) }
                 }
                 Visor(fraction: progress.total > 0 ? Double(progress.checked) / Double(progress.total) : nil)
-                if !progress.current.isEmpty {
-                    Text("In " + progress.current).iris(.body, 15).foregroundStyle(palette.lav).lineLimit(1).truncationMode(.middle)
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    // macOS prepares its text recognition once after an install or update; say what the wait is.
+                    if CompanionMediaReader.isPreparing {
+                        Text("Getting ready to read pictures. This takes a few minutes the first time.")
+                            .iris(.body, 15).foregroundStyle(palette.lav).fixedSize(horizontal: false, vertical: true)
+                    } else if !progress.current.isEmpty {
+                        Text("In " + progress.current).iris(.body, 15).foregroundStyle(palette.lav).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                if progress.found > 0 {
+                    Text(Words.amount(progress.found, "file", "files") + " found so far").iris(.body, 15, .semibold).foregroundStyle(.white)
                 }
             }.frame(maxWidth: 460).arrive(1)
             Button(stopping ? "Stopping…" : "Stop") { stopping = true; model.cancelSecretScan() }.irisButton(.line).disabled(stopping).arrive(2)

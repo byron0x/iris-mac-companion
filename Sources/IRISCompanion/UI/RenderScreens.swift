@@ -170,7 +170,7 @@ import UniformTypeIdentifiers
         typealias S = RenderScreens.State
         var progress = ScanProgress("malware", step: 6, message: "Checking 3310 files for known threats…", filesChecked: 1_204, filesTotal: 3_310)
         progress.total = 6
-        var secretProgress = SecretScanProgress(); secretProgress.checked = 1_204; secretProgress.total = 3_310; secretProgress.pictures = 38; secretProgress.current = "Documents"
+        var secretProgress = SecretScanProgress(); secretProgress.checked = 1_204; secretProgress.total = 3_310; secretProgress.pictures = 38; secretProgress.found = 2; secretProgress.current = "Documents"
         return [
             S(name: "scan-start", section: .scan),
             S(name: "scan-start-connected", section: .scan, configure: { m, _ in connected(m) }),

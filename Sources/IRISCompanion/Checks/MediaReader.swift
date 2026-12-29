@@ -27,6 +27,11 @@ public struct CompanionMediaReader: SecretMediaReader {
         return Self.recognize(image, control: control, gate: recognition)
     }
 
+    public func quickPictureText(_ data: Data) -> String? {
+        guard let image = Self.decode(data, maxPixels: maxPixels, maxMegapixels: maxMegapixels) else { return nil }
+        return image.width < 120 || image.height < 40 ? "" : Self.quickText(image)
+    }
+
     public func pdfText(_ data: Data, control: SecretSearchControl) -> (text: String, unreadPages: Int)? {
         guard let document = PDFDocument(data: data) else { return nil }
         if document.isLocked && !document.unlock(withPassword: "") { return nil }
@@ -45,8 +50,9 @@ public struct CompanionMediaReader: SecretMediaReader {
             guard scanned < maxScannedPages else { unread += 1; continue }
             scanned += 1
             if graphics == nil, let provider = CGDataProvider(data: data as CFData) { graphics = CGPDFDocument(provider) }
-            guard let graphics, let render = Self.render(graphics, page: index + 1, longestSide: 2_400), let words = Self.recognize(render, control: control, gate: recognition) else { unread += 1; continue }
-            text += words + "\n"
+            guard let graphics, let render = Self.render(graphics, page: index + 1, longestSide: 2_400) else { unread += 1; continue }
+            if let words = Self.recognize(render, control: control, gate: recognition) { text += words + "\n" }
+            else { unread += 1; text += (Self.quickText(render) ?? "") + "\n" }
         }
         return (text, unread)
     }
@@ -73,10 +79,10 @@ public struct CompanionMediaReader: SecretMediaReader {
     /// Recognises text and rebuilds its lines: observations on the same row are joined left to
     /// right, rows go top to bottom, so a grid of numbered words keeps its numbers next to its words.
     static func recognize(_ image: CGImage, control: SecretSearchControl, gate: RecognitionGate? = nil) -> String? {
-        // Recognition can fail while macOS is still preparing its text model; one more try then.
-        for attempt in 0..<2 {
+        // Recognition can fail while macOS is still preparing its text model, or when memory is short.
+        for pause in [0, 1, 4] as [TimeInterval] {
+            if pause > 0 { Thread.sleep(forTimeInterval: pause) }
             if gate?.stalled == true || control.isCancelled { return nil }
-            if attempt > 0 { Thread.sleep(forTimeInterval: 1) }
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             // The list words are common English words, so English language correction reads them better
@@ -88,9 +94,37 @@ public struct CompanionMediaReader: SecretMediaReader {
                 guard let best = observation.topCandidates(1).first else { return nil }
                 return (observation.boundingBox, best.string)
             }
+            gate?.succeeded()
             return Self.repairListWords(Self.layout(lines))
         }
+        if !control.isCancelled { gate?.failed() }
         return nil
+    }
+
+    /// Vision's small, quick recogniser. It needs no preparation by macOS and reads clear screen text
+    /// well, but misses faint, slanted or handwritten words that `recognize` can read.
+    static func quickText(_ image: CGImage) -> String? {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .fast
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+        do { try VNImageRequestHandler(cgImage: image, options: [:]).perform([request]) } catch { return nil }
+        return repairListWords(layout((request.results ?? []).compactMap { observation in
+            observation.topCandidates(1).first.map { (observation.boundingBox, $0.string) }
+        }))
+    }
+
+    /// True while the first exact recognition of this run has been going for a few seconds: macOS is
+    /// preparing its text model, which happens once after an install or update.
+    public static var isPreparing: Bool { preparation.waiting }
+    static let preparation = Preparation()
+    final class Preparation: @unchecked Sendable {
+        private let lock = NSLock()
+        private var running: [UUID: Date] = [:]
+        private var ready = false
+        var waiting: Bool { lock.lock(); defer { lock.unlock() }; return !ready && running.values.contains { Date().timeIntervalSince($0) > 3 } }
+        func start() -> UUID { let id = UUID(); lock.lock(); running[id] = Date(); lock.unlock(); return id }
+        func stop(_ id: UUID, worked: Bool) { lock.lock(); running[id] = nil; if worked { ready = true }; lock.unlock() }
     }
 
     /// Runs one request. The first recognition after an install or update can wait minutes while
@@ -107,7 +141,8 @@ public struct CompanionMediaReader: SecretMediaReader {
             do { try handler.perform([request]); outcome.succeeded = true } catch { lastFailure.set(String(describing: error)) }
             done.signal()
         }
-        let started = Date()
+        let started = Date(), waiting = preparation.start()
+        defer { preparation.stop(waiting, worked: outcome.succeeded) }
         while done.wait(timeout: .now() + 0.1) == .timedOut {
             if control.isCancelled { return nil }
             if Date().timeIntervalSince(started) > RecognitionGate.limit { gate?.stalled = true; return nil }
@@ -150,12 +185,15 @@ public struct CompanionMediaReader: SecretMediaReader {
         return out
     }
 
-    /// Whether text recognition stopped answering during this search.
+    /// Whether text recognition stopped answering, or kept failing, during this search.
     final class RecognitionGate: @unchecked Sendable {
         /// Far above the minutes macOS may take to prepare its text model the first time.
         static let limit: TimeInterval = 600
         private let lock = NSLock()
-        private var value = false
+        private var value = false, failures = 0
+        /// Three pictures in a row that could not be read exactly: stop trying for the rest of this search.
+        func failed() { lock.lock(); failures += 1; if failures >= 3 { value = true }; lock.unlock() }
+        func succeeded() { lock.lock(); failures = 0; lock.unlock() }
         var stalled: Bool {
             get { lock.lock(); defer { lock.unlock() }; return value }
             set { lock.lock(); value = newValue; lock.unlock() }

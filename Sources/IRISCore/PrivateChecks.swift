@@ -8,7 +8,7 @@ public struct SecretFinding: Identifiable, Sendable, Equatable {
     public init(url: URL, kind: SecretKind, confidence: SecretConfidence, hint: String, inPicture: Bool, modified: Date?, size: Int) {
         id = UUID(); self.url = url; self.kind = kind; self.confidence = confidence; self.hint = hint; self.inPicture = inPicture; self.modified = modified; self.size = size }
 }
-public struct SecretScanProgress: Sendable, Equatable { public var checked = 0; public var total = 0; public var pictures = 0; public var current = ""; public init() {} }
+public struct SecretScanProgress: Sendable, Equatable { public var checked = 0; public var total = 0; public var pictures = 0; public var current = ""; public var found = 0; public init() {} }
 public struct SecretScanResult: Sendable, Equatable { public var findings: [SecretFinding] = []; public var filesChecked = 0; public var picturesChecked = 0; public var skipped = 0; public var unreadableFolders: [String] = []; public var cancelled = false; public init() {} }
 public enum WalletAppVerdict: String, Codable, Sendable { case genuine, wrongSigner, altered, unconfirmed }
 public struct WalletAppResult: Identifiable, Codable, Sendable, Equatable {
