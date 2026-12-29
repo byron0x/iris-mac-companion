@@ -91,7 +91,7 @@ struct SecretsScreen: View {
                     Text(Words.amount(progress.found, "file", "files") + " found so far").iris(.body, 15, .semibold).foregroundStyle(.white)
                 }
             }.frame(maxWidth: 460).arrive(1)
-            Button(stopping ? "Stopping…" : "Stop") { stopping = true; model.cancelSecretScan() }.irisButton(.line).disabled(stopping).arrive(2)
+            Button(stopping ? "Stopping…" : progress.found > 0 ? "Stop and show results" : "Stop") { stopping = true; model.cancelSecretScan() }.irisButton(.line).disabled(stopping).arrive(2)
         }
     }
 
@@ -99,7 +99,7 @@ struct SecretsScreen: View {
         let count = result.findings.count
         return Group {
             Headline(Words.count(count) + (count == 1 ? " file needs you." : " files need you."), size: metrics.headline).arrive(0)
-            Lead(result.cancelled ? "Found before you stopped the search. Only you can see this." : "Found in " + searchedLine(result) + ". Only you can see this.").arrive(1)
+            Lead(result.cancelled ? "Found before you stopped the search. Only you can see this." : "Searched " + searchedLine(result) + ". Only you can see this.").arrive(1)
             Button("Search again", action: search).irisButton(.line).padding(.top, 4).arrive(2)
         }
     }
