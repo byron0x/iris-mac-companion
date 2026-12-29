@@ -1,0 +1,32 @@
+{
+  "version": "0.5.0",
+  "build": "8",
+  "status": "published",
+  "publishedOn": "2026-12-29",
+  "url": "https://github.com/byron0x/iris-mac-companion/releases/tag/v0.5.0",
+  "downloadUrl": "https://github.com/byron0x/iris-mac-companion/releases/download/v0.5.0/IRIS-Mac-0.5.0.zip",
+  "sha256": "4e537485bfe68720ac1db3521e61b4a983e850d213ed6e547cab09a450901024",
+  "nativeBuildCommit": "d8b4aae802e0aba5e502ac25756ed53bceef1897",
+  "notarizationId": "368f8acf-cdab-422c-bc90-67ee8e94fd33",
+  "notarizationStatus": "Accepted",
+  "verificationRun": "https://github.com/byron0x/iris-mac-companion/actions/runs/52566597406",
+  "verificationPlatforms": [
+    "macos-15",
+    "macos-15-intel"
+  ],
+  "archiveVerification": [
+    "AppleDouble metadata rejection",
+    "ditto extraction",
+    "ordinary unzip extraction",
+    "Developer ID and Gatekeeper",
+    "stapled notarization",
+    "universal binaries",
+    "ClamAV and native review fixtures"
+  ],
+  "updater": {
+    "framework": "Sparkle 2.9.6",
+    "feed": "https://raw.githubusercontent.com/byron0x/iris-mac-companion/main/updates/appcast.xml",
+    "signedFeed": true,
+    "signedArchive": true
+  }
+}
