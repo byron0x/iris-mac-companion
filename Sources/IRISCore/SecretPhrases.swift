@@ -33,6 +33,8 @@ enum PhraseDetector {
         var upper = false
         var sentenceEnd = false
         var near = false
+        /// First word after a colon or an equals sign ("seed: …", "MNEMONIC=…"): where a phrase may start after a label.
+        var labelled = false
     }
 
     // MARK: Tables
@@ -93,6 +95,7 @@ enum PhraseDetector {
     static func tokenize(_ t: UnsafeBufferPointer<UInt8>, _ emit: (Word) -> Void) {
         var i = 0, line: Int32 = 0, pendingNumber: Int32 = -1
         var previous: Word?
+        var opening = false
         var letters = [UInt8](repeating: 0, count: 12)
         defer { wipe(&letters) }
         func flush() { if let word = previous { emit(word); previous = nil } }
@@ -117,6 +120,7 @@ enum PhraseDetector {
                 }
                 var word = Word()
                 word.line = line; word.number = pendingNumber; pendingNumber = -1
+                word.labelled = opening; opening = false
                 if ascii && count <= 12 {
                     word.letters = (pack(letters[0..<count]), UInt8(count))
                     if count <= 8 { word.bip = tables.bip[word.letters.0] ?? -1; word.slip = tables.slip[word.letters.0] ?? -1 }
@@ -136,8 +140,10 @@ enum PhraseDetector {
                 continue
             }
             if b == 0x0A || b == 0x0D || b == 0x0B || b == 0x0C {
-                flush(); line += 1; pendingNumber = -1; i += 1; continue
+                // A Windows line end (CR LF) is one line end.
+                flush(); line += 1; pendingNumber = -1; i += b == 0x0D && i + 1 < t.count && t[i + 1] == 0x0A ? 2 : 1; continue
             }
+            if b == 0x3A || b == 0x3D { opening = true }
             if b >= 0x80, case let (s, w) = scalar(t, i), let s, s.value == 0x2028 || s.value == 0x2029 || s.value == 0x85 {
                 flush(); line += 1; pendingNumber = -1; i += w; continue
             }
@@ -202,40 +208,98 @@ enum PhraseDetector {
             closeRun()
         }
         closeRun(); closeSlip()
+        // A SLIP-39 share is also mostly BIP-39 words; its failed BIP-39 checksum is not a second phrase.
+        let slipShare = matches.contains { $0.confidence == .certain && !bip39Sizes.map({ "\($0) words" }).contains($0.hint) }
+        if slipShare { matches.removeAll { $0.confidence == .likely } }
         return matches
     }
 
-    enum Check { case certain(SecretMatch), publicPhrase, none }
+    enum Check { case certain(SecretMatch, Range<Int>), publicPhrase, none }
 
     /// One run of list words: is it a phrase, or only shaped like one?
     static func evaluate(_ run: [Word]) -> [SecretMatch] {
+        if let unlabelled = droppingLabels(run) { return evaluate(unlabelled) }
         if run.count > 24 + labelSlack {
-            // Several phrases one per line, a numbered phrase, or a long word list.
-            if let numbered = numberedOrder(run), numbered.count <= 24, case .certain(let match) = check(numbered, exact: true) { return [match] }
+            // Several phrases one per line or between blank lines, a numbered phrase, or a long word list.
+            if let numbered = numberedOrder(run), numbered.count <= 24, case .certain(let match, _) = check(numbered, reach: .whole) { return [match] }
+            let paragraphs = split(run) { $1.line - $0.line >= 2 }.filter { $0.count >= 12 }
+            if paragraphs.count > 1 || paragraphs.first.map({ $0.count < run.count }) == true { return paragraphs.flatMap { evaluate($0) } }
             let lines = Dictionary(grouping: run, by: \.line).values.filter { $0.count >= 12 && $0.count < run.count }
-            return lines.sorted { ($0.first?.line ?? 0) < ($1.first?.line ?? 0) }.flatMap { evaluate($0) }
+            return lines.sorted { ($0.first?.line ?? 0) < ($1.first?.line ?? 0) }.flatMap { evaluate(Array($0)) }
         }
-        var orders: [([Word], Bool)] = [(run, false)]
-        if let numbered = numberedOrder(run) { orders.insert((numbered, true), at: 0) }
-        if let columns = columnOrder(run) { orders.append((columns, false)) }
-        var sawPublic = false
-        for (order, exact) in orders {
-            switch check(order, exact: exact) {
-            case .certain(let match): return [match]
-            case .publicPhrase: sawPublic = true
-            case .none: break
+        // In order of how much each reading can be trusted: numbered words, the run as written,
+        // the run read down columns, then the run as written with the phrase between a label or
+        // line start and a line end, leaving more list words around it.
+        let numbered = numberedOrder(run), columns = columnOrder(run)
+        if let numbered, case .certain(let match, _) = check(numbered, reach: .whole) { return [match] }
+        // Phrases between blank lines are read one by one before the run is read as a whole.
+        let paragraphs = split(run) { $1.line - $0.line >= 2 }
+        if paragraphs.count > 1, paragraphs.allSatisfy({ $0.count >= 12 }) {
+            let found = paragraphs.flatMap { evaluate($0) }
+            if found.contains(where: { $0.confidence == .certain }) { return found }
+        }
+        let readings: [(order: [Word]?, reach: Reach, asWritten: Bool)] = [(run, .whole, true), (columns, .whole, false), (run, .narrow, true), (columns, .narrow, false), (run, .wide, true)]
+        for reading in readings {
+            guard let order = reading.order else { continue }
+            switch check(order, reach: reading.reach) {
+            case .certain(let match, let range):
+                guard reading.asWritten else { return [match] }
+                // Another phrase may follow in the same run (two phrases, one after the other).
+                let before = Array(run[..<range.lowerBound]), after = Array(run[range.upperBound...])
+                return (before.count >= 12 ? evaluate(before) : []) + [match] + (after.count >= 12 ? evaluate(after) : [])
+            case .publicPhrase: return []
+            case .none: continue
             }
         }
-        if sawPublic { return [] }
         return likely(run).map { [$0] } ?? []
     }
 
-    static func check(_ words: [Word], exact: Bool) -> Check {
+    /// Printed backup cards read "Word 1: abandon  Word 2: ability …" or "word1 abandon …", and
+    /// "word" is itself a list word. When at least 12 times the same list word is directly followed
+    /// by a numbered word, the label words are dropped. Nil when the run has no such labels.
+    static func droppingLabels(_ run: [Word]) -> [Word]? {
+        for start in 0..<min(2, run.count) {
+            let label = run[start].letters
+            var index = start, kept = Array(run[..<start])
+            while index + 1 < run.count, run[index].letters == label, run[index].number < 0, run[index + 1].number >= 0, run[index + 1].letters != label {
+                kept.append(run[index + 1]); index += 2
+            }
+            guard kept.count - start >= 12 else { continue }
+            return kept + run[index...]
+        }
+        return nil
+    }
+
+    /// Splits a run where `isBreak` holds between two neighbouring words.
+    static func split(_ run: [Word], where isBreak: (Word, Word) -> Bool) -> [[Word]] {
+        var pieces: [[Word]] = [[]]
+        for (index, word) in run.enumerated() {
+            if index > 0 && isBreak(run[index - 1], word) { pieces.append([]) }
+            pieces[pieces.count - 1].append(word)
+        }
+        return pieces
+    }
+
+    /// Which windows of a run `check` tries. Whole: the run itself. Narrow: windows up to
+    /// `labelSlack` words shorter. Wide: windows further in, only when they start at the run's
+    /// start or after a label and end where a line or the run ends ("seed: <12 words>" with more
+    /// list words on the next line).
+    enum Reach { case whole, narrow, wide }
+
+    /// The first window of the run that is a valid phrase, with where it lies in the run.
+    static func check(_ words: [Word], reach: Reach) -> Check {
         let length = words.count
+        func aligned(_ offset: Int, _ end: Int) -> Bool {
+            (offset == 0 || words[offset].labelled) && (end == length || words[end].labelled || words[end].line != words[end - 1].line)
+        }
         for size in bip39Sizes where size <= length {
             let slack = length - size
-            if exact && slack != 0 || slack > labelSlack { continue }
-            for offset in 0...slack {
+            switch reach {
+            case .whole: if slack != 0 { continue }
+            case .narrow: if slack == 0 || slack > labelSlack { continue }
+            case .wide: if slack <= labelSlack { continue }
+            }
+            for offset in 0...slack where reach != .wide || aligned(offset, offset + size) {
                 let window = words[offset..<offset + size]
                 guard !window.contains(where: { $0.near }) else { continue }
                 var indices = window.map { $0.bip }
@@ -243,7 +307,7 @@ enum PhraseDetector {
                 guard bip39ChecksumValid(indices) || (size == 12 && electrumVersionValid(indices)) else { continue }
                 if isPublicPhrase(indices) { return .publicPhrase }
                 if isWordListOrder(indices) { return .none }
-                return .certain(SecretMatch(kind: .recoveryPhrase, confidence: .certain, hint: "\(size) words"))
+                return .certain(SecretMatch(kind: .recoveryPhrase, confidence: .certain, hint: "\(size) words"), offset..<offset + size)
             }
         }
         return .none

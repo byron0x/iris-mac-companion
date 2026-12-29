@@ -314,14 +314,14 @@ public final class SecretSearch: @unchecked Sendable {
             : SecretFile.read(url, limit: candidate.type.sizeLimit, headOnly: candidate.type == .walletFile, into: &file)
         switch status {
         case .ok: break
-        case .notDownloaded: lock.lock(); outcome.notDownloaded += 1; outcome.result.skipped += 1; lock.unlock(); finish(candidate); return
-        case .tooLarge, .unreadable: add(skipped: 1); finish(candidate); return
+        case .notDownloaded: lock.lock(); outcome.notDownloaded += 1; outcome.result.skipped += 1; lock.unlock(); finish(candidate, read: false); return
+        case .tooLarge, .unreadable: add(skipped: 1); finish(candidate, read: false); return
         }
         var matches: [SecretMatch] = []
         var partial = false
         switch candidate.type {
         case .richText, .pdf, .picture:
-            guard let reader else { add(skipped: 1); finish(candidate); return }
+            guard let reader else { add(skipped: 1); finish(candidate, read: false); return }
             if candidate.type == .picture {
                 if let text = reader.pictureText(file.bytes, control: control) { matches += SecretFinder.matches(in: text, fileName: name) } else { partial = true }
             } else if candidate.type == .pdf {
@@ -354,7 +354,7 @@ public final class SecretSearch: @unchecked Sendable {
                 lock.unlock()
             }
         }
-        finish(candidate)
+        finish(candidate, read: !partial)
     }
 
     /// The formats the core reads itself. Returns the matches and whether part of the file could not be read.
@@ -385,11 +385,13 @@ public final class SecretSearch: @unchecked Sendable {
         return (matches, false)
     }
 
-    func finish(_ candidate: Candidate) {
+    /// Progress counts every file handled; the result counts only files that were read in full.
+    func finish(_ candidate: Candidate, read: Bool) {
         update { state in
             state.checked += 1
             if candidate.type == .picture { state.pictures += 1 }
         }
+        guard read else { return }
         lock.lock()
         if candidate.type == .picture { outcome.result.picturesChecked += 1 } else { outcome.result.filesChecked += 1 }
         lock.unlock()
@@ -467,5 +469,23 @@ public enum SecretFile {
         let index = url.appendingPathComponent("Index.zip")
         if FileManager.default.fileExists(atPath: index.path) { return read(index, limit: type.sizeLimit, into: &out) }
         return .unreadable
+    }
+}
+
+/// The folders the recovery-phrase search looks in unless the person chooses others.
+public enum SecretFolders {
+    /// Desktop, Documents, Downloads, Pictures, iCloud Drive, and the iCloud folders of apps such as
+    /// Pages, Numbers and TextEdit (each keeps its files in a Documents folder). Only files already
+    /// on the Mac are read; the search never downloads.
+    public static func defaults(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
+        var folders = ["Desktop", "Documents", "Downloads", "Pictures"].map { home.appendingPathComponent($0) }
+        let mobile = home.appendingPathComponent("Library/Mobile Documents")
+        folders.append(mobile.appendingPathComponent("com~apple~CloudDocs"))
+        let containers = (try? FileManager.default.contentsOfDirectory(at: mobile, includingPropertiesForKeys: nil)) ?? []
+        for container in containers.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where container.lastPathComponent != "com~apple~CloudDocs" {
+            let documents = container.appendingPathComponent("Documents")
+            if FileManager.default.fileExists(atPath: documents.path) { folders.append(documents) }
+        }
+        return folders
     }
 }
