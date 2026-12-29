@@ -1,4 +1,5 @@
 // Copyright © 2026 HANS Society Foundation. GPL-3.0-only.
+import { extensionThreat, walletIndex } from "./extension-threats.mjs";
 export const MAX_ITEMS = 1000;
 export const REVIEW_AGE = 30 * 86400000;
 export const ID = /^[a-p]{32}$/;
@@ -79,17 +80,31 @@ export function canRestore(info, changed) {
     changed?.fingerprint === fingerprint(info)
   );
 }
+// The facts that outrank everything else in a report, and their place in the order.
+const RANK = { malicious: 0, "not-real": 1 };
+function threatReason(threat) {
+  if (threat?.kind === "malicious")
+    return { title: "Known malicious extension", description: "Its id is on a public list of known malicious extensions." };
+  if (threat?.kind === "not-real")
+    return { title: `Not the real ${threat.wallet}`, description: `This is not the id ${threat.publisher} publishes.` };
+  return null;
+}
+// threats: {malicious: Set of ids, wallets: data/wallets.json wallets}. Without it, no list checks are made.
 export function buildReport(
   infos,
   selfId,
   choices = {},
   changes = {},
   now = Date.now(),
+  threats = null,
 ) {
+  const wallets = threats ? walletIndex(threats.wallets) : null;
   const all = infos.filter(
     (x) => x && x.type === "extension" && x.id !== selfId && ID.test(x.id),
   );
   const extensions = all.slice(0, MAX_ITEMS).map((info) => {
+    const threat = threats ? extensionThreat(info, threats.malicious, wallets) : null;
+    const danger = threatReason(threat);
     const permissions = bounded(info.permissions);
     const hosts = bounded(info.hostPermissions);
     const broad = hosts.some(
@@ -117,6 +132,7 @@ export function buildReport(
           "Keep this only if you recognize where it came from and still need it.",
       });
     reasons.sort((a,b) => Number(a.title === "Website access") - Number(b.title === "Website access"));
+    if (danger) reasons.unshift(danger);
     const detailsLimited =
       (info.permissions?.length || 0) > 500 ||
       (info.hostPermissions?.length || 0) > 500 ||
@@ -124,13 +140,16 @@ export function buildReport(
         (x) => typeof x !== "string" || x.length > 500,
       );
     const choice = choices[info.id];
+    // A list match or a fake wallet cannot be trusted away: the choice to keep it is not offered or honoured.
     const reviewed =
+      !danger &&
       !detailsLimited &&
       choice?.fingerprint === fingerprint(info) &&
       Number.isFinite(choice.at) &&
       now >= choice.at &&
       now - choice.at < REVIEW_AGE;
     const priority =
+      danger ||
       info.enabled &&
       !reviewed &&
       (broad ||
@@ -150,6 +169,8 @@ export function buildReport(
       canRemove: info.mayDisable === true && info.installType !== 'admin',
       canRestore: !detailsLimited && canRestore(info, changes[info.id]),
       managed: info.installType === "admin" || info.mayDisable === false,
+      threat: threat?.kind || null,
+      wallet: threat?.wallet || null,
       reasons,
       permissions,
       hostPermissions: hosts,
@@ -158,6 +179,7 @@ export function buildReport(
   });
   extensions.sort(
     (a, b) =>
+      (RANK[a.threat] ?? 9) - (RANK[b.threat] ?? 9) ||
       Number(b.enabled) - Number(a.enabled) ||
       Number(a.priority !== "review") - Number(b.priority !== "review") ||
       a.name.localeCompare(b.name),
@@ -178,6 +200,9 @@ export function buildReport(
     extensions: displayed,
     limitations: [
       "Permissions describe possible access, not proof that an extension is malicious or using that access.",
+      threats
+        ? "Known-malicious and wallet checks compare ids with public lists and the ids wallet makers publish. An extension on neither can still be harmful."
+        : "Known-malicious and wallet checks were not available for this report.",
       "This review does not scan extension code, detect all malware, or change individual website permissions.",
       "Keep choices last 30 days and reset when an extension version or its reported permissions change.",
     ],

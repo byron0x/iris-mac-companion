@@ -197,14 +197,24 @@ final class CoreChecks {
 }
 
 struct CheckFailure: Error, CustomStringConvertible { let description: String }
-func checkEqual<T: Equatable>(_ a: @autoclosure () throws -> T, _ b: @autoclosure () throws -> T, file: String = #fileID, line: Int = #line) throws { if try a() != b() { throw CheckFailure(description: "Equality check failed at \(file):\(line)") } }
+func checkEqual<T: Equatable>(_ a: @autoclosure () throws -> T, _ b: @autoclosure () throws -> T, note: String? = nil, file: String = #fileID, line: Int = #line) throws { if try a() != b() { throw CheckFailure(description: "Equality check failed at \(file):\(line)" + (note.map { " (\($0))" } ?? "")) } }
 func checkTrue(_ value: @autoclosure () throws -> Bool, file: String = #fileID, line: Int = #line) throws { if try !value() { throw CheckFailure(description: "Expected true at \(file):\(line)") } }
 func checkFalse(_ value: @autoclosure () throws -> Bool, file: String = #fileID, line: Int = #line) throws { try checkTrue(!value(), file: file, line: line) }
 func checkThrows<T>(_ value: @autoclosure () throws -> T, file: String = #fileID, line: Int = #line) throws { do { _ = try value() } catch { return }; throw CheckFailure(description: "Expected rejection at \(file):\(line)") }
 func unwrap<T>(_ value: T?) throws -> T { guard let value else { throw CheckFailure(description: "Expected a value") }; return value }
 @main struct VerifyCore {
     static func main() throws {
+        if let index = CommandLine.arguments.firstIndex(of: "--measure"), index + 1 < CommandLine.arguments.count {
+            try Measure.run(URL(fileURLWithPath: CommandLine.arguments[index + 1])); return
+        }
+        if let index = CommandLine.arguments.firstIndex(of: "--measure-pictures"), index + 1 < CommandLine.arguments.count {
+            try Measure.pictures(CommandLine.arguments[index + 1]); return
+        }
+        if let index = CommandLine.arguments.firstIndex(of: "--search-fixtures"), index + 1 < CommandLine.arguments.count {
+            try FixtureSearch.run(URL(fileURLWithPath: CommandLine.arguments[index + 1])); return
+        }
         let checks = CoreChecks()
+        let privateChecks = PrivateChecks()
         let cases: [(String, () throws -> Void)] = [
             ("Remembered trust, changed contents/access, and threat visibility", checks.testTrustIsBoundToContentAndNeverHidesThreats),
             ("Scan progress, permission failures and protection status", checks.testScanJourneyDoesNotConfusePermissionFailuresOrSkippedFilesWithSafety),
@@ -217,7 +227,20 @@ func unwrap<T>(_ value: T?) throws -> T { guard let value else { throw CheckFail
             ("Keyboard tap filtering, grouping and conservative classification", checks.testKeyboardReviewGroupsAppsWithoutCallingListenersMalware),
             ("Keyboard refresh, encryption and older report compatibility", checks.testKeyboardRefreshPreservesOtherResultsAndOlderReportCompatibility)
         ]
-        for (name, run) in cases { print("CHECK: " + name); fflush(stdout); try run(); print("PASS: " + name); fflush(stdout) }
-        print("All \(cases.count) native core checks passed using temporary fixtures.")
+        var all = cases + privateChecks.cases
+        // --only <words>: run the checks whose name contains them.
+        if let index = CommandLine.arguments.firstIndex(of: "--only"), index + 1 < CommandLine.arguments.count {
+            all = all.filter { $0.0.localizedCaseInsensitiveContains(CommandLine.arguments[index + 1]) }
+        }
+        var failed = 0
+        for (name, run) in all {
+            print("CHECK: " + name); fflush(stdout)
+            // Keep going so one run reports every failure. Failures name a file and line, never fixture contents.
+            let started = Date()
+            do { try run(); print("PASS: " + name + String(format: " (%.1f s)", Date().timeIntervalSince(started))) } catch { failed += 1; print("FAIL: \(name): \(error)") }
+            fflush(stdout)
+        }
+        guard failed == 0 else { print("\(failed) of \(all.count) native core checks failed."); exit(1) }
+        print("All \(all.count) native core checks passed using temporary fixtures.")
     }
 }

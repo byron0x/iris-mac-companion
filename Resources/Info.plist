@@ -7,11 +7,18 @@
 <key>CFBundleExecutable</key><string>IRISCompanion</string>
 <key>CFBundleIconFile</key><string>IRIS.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.4.2</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>0.5.0</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>IRIS encrypted Mac connection</string><key>CFBundleURLSchemes</key><array><string>iris-companion</string></array></dict></array>
+<key>NSDesktopFolderUsageDescription</key><string>IRIS checks your Desktop for malware and for recovery phrases saved in files. Recovery phrases it finds never leave this Mac.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>IRIS checks your Documents for recovery phrases and private keys saved in files. What it finds never leaves this Mac.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>IRIS checks your Downloads for malware and for recovery phrases saved in files. Recovery phrases it finds never leave this Mac.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>IRIS checks a drive only when you choose it, and looks for recovery phrases saved in files. What it finds never leaves this Mac.</string>
+<key>NSNetworkVolumesUsageDescription</key><string>IRIS checks a network folder only when you choose it, and looks for recovery phrases saved in files. What it finds never leaves this Mac.</string>
+<key>NSFileProviderDomainUsageDescription</key><string>IRIS checks files in iCloud Drive and other cloud folders that are already on this Mac. It never downloads files to check them.</string>
+<key>NSPhotoLibraryUsageDescription</key><string>IRIS reads the text in screenshots stored on this Mac to find recovery phrases. Nothing is uploaded, and it never downloads photos from iCloud.</string>
 <key>NSHumanReadableCopyright</key><string>Copyright © 2026 HANS Society Foundation. GPL-3.0-only.</string>
 <key>SUPublicEDKey</key><string>PocwmuvcZk1XcKZSHTJXZV4dcQUMZq4JhBeQm37NtVE=</string>
 <key>SUFeedURL</key><string>https://raw.githubusercontent.com/byron0x/iris-mac-companion/main/updates/appcast.xml</string>

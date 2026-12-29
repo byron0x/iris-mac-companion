@@ -1,1 +1,70 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scam warning · IRIS</title><link rel="stylesheet" href="review.css"><script type="module" src="warning.js"></script></head><body><main><section class="hero"><span class="eyebrow">IRIS IS ON YOUR SIDE</span><h1 id="heading">Check this site before continuing.</h1><p id="host" class="warning"></p><p id="explanation"></p><a href="https://app.undercoveriris.io/device" class="primary">Open my IRIS dashboard ↗</a></section><section class="protection-panel"><h2>Choose what happened.</h2><p>Seeing a warning does not mean your device or wallet was compromised.</p><div class="guardian-next"><h3>I downloaded or opened a file</h3><p>Run a Mac scan. Your dashboard helps you connect or download the Mac companion if needed.</p><a class="primary" href="https://app.undercoveriris.io/device#device-content">Check my Mac ↗</a></div><div class="guardian-next"><h3>I connected a wallet or signed something</h3><p>Review wallet permissions. A token-approval check cannot reverse transfers or every kind of signature.</p><a class="primary" href="https://app.undercoveriris.io/wallet">Review wallet approvals ↗</a></div><details><summary>I entered a password or recovery phrase</summary><p>Change an exposed password using the service’s verified website from a trusted device. A revealed wallet recovery phrase compromises that wallet; revoking approvals alone cannot secure it. Do not enter it into IRIS or any support chat.</p></details></section><footer><p>Hostname matches use ScamSniffer’s open-source list, including subdomains. The public feed has a seven-day delay and can contain mistakes.</p><a href="review.html">Manage protection or review the source</a> · <a href="https://github.com/scamsniffer/scam-database/issues" target="_blank" rel="noopener noreferrer">Report a possible false positive ↗</a></footer></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b1396">
+<title>IRIS · Scam warning</title>
+<script src="iris-mode.js"></script>
+<script src="companion-start.js"></script>
+<link rel="preload" href="assets/fonts/funnel-display-v3-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="iris-light.css">
+<link rel="stylesheet" href="companion.css">
+<script type="module" src="warning.js"></script>
+<script src="iris-motion.js" defer></script>
+</head>
+<body class="companion-page">
+<header class="portal-topbar">
+  <a class="hans hans-powered hans-strip" href="https://joinhans.io" target="_blank" rel="noopener noreferrer" aria-label="Powered by HANS Society"><span>powered by</span><img src="assets/hans-icon.svg" alt="" width="30" height="30"><strong>HANS Society</strong></a>
+  <div class="bar">
+    <div class="bar-who"><a class="portal-brand" href="review.html" aria-label="IRIS browser review"><img src="assets/iris-avatar.jpg" alt="" width="42" height="42"><b>IRIS</b></a><a class="hans hans-powered" href="https://joinhans.io" target="_blank" rel="noopener noreferrer" aria-label="Powered by HANS Society"><span>powered by</span><img src="assets/hans-icon.svg" alt="" width="30" height="30"><strong>HANS Society</strong></a></div>
+    <div class="header-account-actions"><a class="btn btn-line btn-sm" href="review.html#protection">Protection settings</a></div>
+  </div>
+</header>
+<main id="main">
+  <section class="scene top warning-scene" aria-labelledby="heading">
+    <div class="slot" data-shape="iris" aria-hidden="true"></div>
+    <div class="say">
+      <h1 id="heading">Check this site before continuing.</h1>
+      <p class="warning-host" id="host"></p>
+      <p class="lead" id="explanation"></p>
+      <div class="row scene-actions"><button id="back" class="btn btn-white btn-big" type="button">Go back</button></div>
+    </div>
+  </section>
+  <div class="sheet companion-sheet warning-sheet">
+    <section aria-labelledby="after-title">
+      <h2 id="after-title">Already used this site?</h2>
+      <ul class="rows">
+        <li class="item">
+          <span class="ico warn"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3.5-3.5L10 12l3.5-3.5M4 15.5h12"/></svg></span>
+          <div class="item-text"><b>I downloaded or opened a file</b><small>Scan your Mac. The dashboard helps you set up the Mac companion if you need it.</small></div>
+          <div class="item-act"><a class="btn btn-line btn-sm" href="https://app.undercoveriris.io/device#device-content" target="_blank" rel="noopener noreferrer">Check my Mac</a></div>
+        </li>
+        <li class="item">
+          <span class="ico warn"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5" width="15" height="11" rx="2"/><path d="M13.5 10.5h1M2.5 8h15"/></svg></span>
+          <div class="item-text"><b>I connected a wallet or signed something</b><small>Review what your wallet allowed. Revoking approvals cannot reverse transfers or every kind of signature.</small></div>
+          <div class="item-act"><a class="btn btn-line btn-sm" href="https://app.undercoveriris.io/wallet" target="_blank" rel="noopener noreferrer">Review wallet approvals</a></div>
+        </li>
+        <li class="item">
+          <span class="ico bad"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M6.8 9V6.5a3.2 3.2 0 0 1 6.4 0V9"/></svg></span>
+          <div class="item-text"><b>I entered a password or recovery phrase</b><small>Change that password on the service’s own website, from a device you trust. A revealed recovery phrase means that wallet is no longer safe: move what is left to a new wallet. Never type it into IRIS or a support chat.</small></div>
+        </li>
+      </ul>
+    </section>
+    <details class="fold privacy">
+      <summary>About this warning<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary>
+      <div class="fold-body">
+        <p>The address, or one it belongs to, is on ScamSniffer’s or MetaMask’s public list of crypto scam sites, which IRIS keeps on this computer. Seeing this page does not mean your device or wallet was compromised. Lists can contain mistakes.</p>
+        <p><a class="link" href="https://github.com/scamsniffer/scam-database/issues" target="_blank" rel="noopener noreferrer">Report a mistake to ScamSniffer</a> · <a class="link" href="https://github.com/MetaMask/eth-phishing-detect/issues" target="_blank" rel="noopener noreferrer">Report a mistake to MetaMask</a></p>
+      </div>
+    </details>
+  </div>
+</main>
+<footer class="portal-footer">
+  <a class="hans" href="https://joinhans.io" target="_blank" rel="noopener noreferrer" aria-label="Powered by HANS Society"><span>powered by</span><img src="assets/hans-icon.svg" alt="" width="40" height="40"><strong>HANS Society</strong></a>
+  <span>IRIS. On your side of the internet.</span>
+  <nav aria-label="About"><a href="review.html#protection">Protection settings</a><a href="mailto:support@joinhans.io">Support</a></nav>
+  <p class="credits">Scam lists by <a href="https://github.com/scamsniffer/scam-database" target="_blank" rel="noopener noreferrer">ScamSniffer</a> (GPL-3.0) and <a href="https://github.com/MetaMask/eth-phishing-detect" target="_blank" rel="noopener noreferrer">MetaMask</a>.</p>
+</footer>
+</body>
+</html>

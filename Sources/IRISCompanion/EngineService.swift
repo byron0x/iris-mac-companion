@@ -7,7 +7,9 @@ final class EngineService: @unchecked Sendable {
     let root: URL
     let fm = FileManager.default
     init(root: URL) { self.root = root }
-    var knock: URL { root.appendingPathComponent("KnockKnock-4.0.3/KnockKnock.app") }
+    var knock: URL { root.appendingPathComponent("KnockKnock-4.1.0/KnockKnock.app") }
+    /// Folders of earlier KnockKnock downloads, removed once the current one has verified.
+    let retiredKnock = ["KnockKnock-4.0.3"]
     var clam: URL { Bundle.main.bundleURL.appendingPathComponent("Contents") }
     var database: URL { root.appendingPathComponent("signatures") }
     func verify(_ url: URL, team: String) throws {
@@ -28,7 +30,7 @@ final class EngineService: @unchecked Sendable {
             let stage = root.appendingPathComponent(UUID().uuidString); try fm.createDirectory(at: stage, withIntermediateDirectories: false)
             defer { try? fm.removeItem(at: stage) }
             let zip = stage.appendingPathComponent("KnockKnock.zip")
-            try await download("https://github.com/objective-see/KnockKnock/releases/download/v4.0.3/KnockKnock_4.0.3.zip", digest: "1e1371ff6eb62e0866266a0744e90aa3bdc6b22cca0599afbd330ddf52663c69", target: zip, maximum: 3_000_000)
+            try await download("https://github.com/objective-see/KnockKnock/releases/download/v4.1.0/KnockKnock_4.1.0.zip", digest: "98eae6cda5a7e122e6c7e68622617c00d6533a909f505f002c93dd90941a3f9e", target: zip, maximum: 3_500_000)
             let output = stage.appendingPathComponent("expanded")
             let r = try runner.run(URL(fileURLWithPath: "/usr/bin/ditto"), ["-xk", zip.path, output.path])
             guard r.status == 0 else { throw ScanError.commandFailed("IRIS could not prepare the startup scanner.") }
@@ -36,6 +38,7 @@ final class EngineService: @unchecked Sendable {
             try fm.moveItem(at: output, to: knock.deletingLastPathComponent())
         }
         try verify(knock, team: "VBG97UB4TA")
+        for old in retiredKnock { try? fm.removeItem(at: root.appendingPathComponent(old)) }
         guard fm.fileExists(atPath: clam.appendingPathComponent("Helpers/clamscan").path) else { throw ScanError.commandFailed("The malware scanner is missing from this IRIS installation. Download the complete Mac app.") }
         #if DEBUG
         guard try runner.run(URL(fileURLWithPath: "/usr/bin/codesign"), ["--verify", "--deep", "--strict", Bundle.main.bundlePath], timeout: 30).status == 0 else { throw ScanError.commandFailed("This development build failed its signature check.") }
@@ -119,27 +122,11 @@ final class EngineService: @unchecked Sendable {
             try updateSignatures()
             coverage.signaturesUpdatedAt = signatureDate().map { ISO8601DateFormatter().string(from: $0) }
             progress(ScanProgress("malware", step: 6, message: "Finding accessible files in startup locations, Downloads and Desktop…"))
-            var candidates = Set(inventoryPaths.filter { $0.hasPrefix("/") }.sorted().prefix(5000))
-            var truncated = inventoryPaths.count > 5000; var skipped = max(0, inventoryPaths.count - 5000); var inaccessible = 0
-            for folder in ["Downloads", "Desktop"] {
-                let url = fm.homeDirectoryForCurrentUser.appendingPathComponent(folder)
-                guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey], options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { _, _ in truncated = true; inaccessible += 1; return true }) else { truncated = true; inaccessible += 1; continue }
-                for case let path as URL in enumerator {
-                    try runner.checkCancellation()
-                    if candidates.count >= 5000 { truncated = true; skipped += 1; break }
-                    if enumerator.level > 6 { enumerator.skipDescendants(); truncated = true; skipped += 1; continue }
-                    let values = try? path.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-                    if values?.isSymbolicLink == true { enumerator.skipDescendants(); continue }
-                    if values?.isRegularFile == true, (values?.fileSize ?? 0) <= 100_000_000 { candidates.insert(path.path) }
-                    else if values?.isRegularFile == true { truncated = true; skipped += 1 }
-                    else if values == nil { truncated = true; inaccessible += 1 }
-                }
-            }
-            let paths = candidates.filter { path in
-                guard !path.contains("\n"), !path.contains("\r"), !path.contains("\u{0}") else { skipped += 1; truncated = true; return false }
-                guard let v = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]), v.isRegularFile == true, v.isSymbolicLink != true, (v.fileSize ?? 0) <= 100_000_000 else { skipped += 1; truncated = true; return false }
-                return true
-            }.sorted()
+            let home = fm.homeDirectoryForCurrentUser
+            let selection = MalwareSelection.select(startup: inventoryPaths, folders: [home.appendingPathComponent("Downloads"), home.appendingPathComponent("Desktop")], cancelled: { (try? self.runner.checkCancellation()) == nil })
+            try runner.checkCancellation()
+            var truncated = !selection.complete; var skipped = selection.skipped; let inaccessible = selection.inaccessible
+            let paths = selection.paths, candidates = Set(selection.paths)
             coverage.filesSelected = paths.count
             guard !paths.isEmpty else { throw ScanError.commandFailed("No accessible files were selected. Check folder access before trying again.") }
             let tracker = MalwareProgress(paths: Set(paths), progress: progress)
@@ -148,7 +135,7 @@ final class EngineService: @unchecked Sendable {
             defer { try? fm.removeItem(at: list) }
             try paths.joined(separator: "\n").write(to: list, atomically: true, encoding: .utf8)
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: list.path)
-            let result = try runner.run(clam.appendingPathComponent("Helpers/clamscan"), ["--cvdcertsdir=" + clam.appendingPathComponent("Resources/ClamAV/etc/certs").path, "--database=" + database.path, "--file-list=" + list.path, "--stdout", "--max-filesize=100M", "--max-scansize=200M", "--follow-file-symlinks=0", "--follow-dir-symlinks=0", "--alert-exceeds-max=yes"], timeout: 900, environment: ["CVD_CERTS_DIR": clam.appendingPathComponent("Resources/ClamAV/etc/certs").path], onOutput: { tracker.receive($0) })
+            let result = try runner.run(clam.appendingPathComponent("Helpers/clamscan"), ["--cvdcertsdir=" + clam.appendingPathComponent("Resources/ClamAV/etc/certs").path, "--database=" + database.path, "--file-list=" + list.path, "--stdout", "--max-filesize=1000M", "--max-scansize=1000M", "--follow-file-symlinks=0", "--follow-dir-symlinks=0", "--alert-exceeds-max=yes"], timeout: 1800, environment: ["CVD_CERTS_DIR": clam.appendingPathComponent("Resources/ClamAV/etc/certs").path], onOutput: { tracker.receive($0) })
             tracker.finish()
             let text = String(decoding: result.data, as: UTF8.self)
             for line in text.split(separator: "\n") where line.hasSuffix(" FOUND") {
@@ -166,12 +153,14 @@ final class EngineService: @unchecked Sendable {
             if tracker.checked < paths.count { truncated = true }
             coverage.malware = result.status == 0 || result.status == 1 ? (truncated ? "partial" : "complete") : "partial"
             if paths.isEmpty { coverage.malware = "unavailable"; coverage.limitations.append("No accessible files were selected for the malware check. Check folder access before trying again.") }
-            if skipped > 0 { coverage.limitations.append("At least \(skipped) files or folders were outside this quick check’s size, depth or item limits. Repeating the same scan will not expand these limits.") }
+            if skipped > 0 { coverage.limitations.append("\(skipped) files or folders were outside this check’s limits (1,000 MB per file, 20,000 files, 2,000 files per app). Repeating the same scan will not expand these limits.") }
+            if selection.notDownloaded > 0 { coverage.limitations.append("\(selection.notDownloaded) files in Downloads and Desktop are kept only in iCloud. IRIS did not download them to check them.") }
             if inaccessible > 0 { coverage.limitations.append("\(inaccessible) locations could not be read. Enable Full Disk Access and reopen IRIS before retrying.") }
             if result.status > 1 || truncated { coverage.limitations.append("Some files were inaccessible, too large, or outside this scan's limits. They have not been marked safe.") }
         } catch is CancellationError { throw CancellationError() }
         catch { coverage.malware = "unavailable"; coverage.limitations.append(error.localizedDescription) }
-        coverage.limitations.append("This on-demand check covers startup software plus accessible files in Downloads and Desktop. It does not certify the whole Mac is clean or provide continuous monitoring.")
+        coverage.limitations.append("This on-demand check covers startup software plus files in Downloads and Desktop, including hidden files and the inside of apps. It does not certify the whole Mac is clean or provide continuous monitoring.")
+        if coverage.malware == "complete" { coverage.limitations.append(MalwareSelection.completeMeaning) }
         coverage.limitations.append("KnockKnock may omit protected locations without Full Disk Access. System-owned items and app bundles use guided cleanup.")
         if findings.count > 500 { coverage.limitations.append("This dashboard shows the 500 highest-priority items. Some lower-priority startup entries are omitted from this summary.") }
         findings.sort { ($0.level == .threat ? 0 : $0.level == .review ? 1 : 2) < ($1.level == .threat ? 0 : $1.level == .review ? 1 : 2) }

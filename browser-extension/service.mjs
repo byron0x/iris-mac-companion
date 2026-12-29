@@ -1,4 +1,4 @@
-import { recentActivity } from './scam-guard.mjs';
+import { recentActivity, extensionThreatData } from './scam-guard.mjs';
 import { currentScan } from './browser-scan.mjs';
 import { createAccess, currentAccess } from './account-access.mjs';
 // Copyright © 2026 HANS Society Foundation. GPL-3.0-only.
@@ -25,13 +25,14 @@ export function sharingActive(value, now = Date.now()) {
     value.expiresAt <= now + REVIEW_AGE
   );
 }
-export function createService(browser, now = Date.now) {
+export function createService(browser, now = Date.now, loadThreats = extensionThreatData) {
   const access=createAccess(browser,fetch,now);
   let lastOpened = 0;
   async function report() {
-    const [infos, state] = await Promise.all([
+    const [infos, state, threats] = await Promise.all([
       browser.management.getAll(),
       browser.storage.local.get(["choices", "changes", "extensionWatch", "historyReview", "scamGuard", "scamActivity", "browserScan", "scanExtensionIds", "companionAccess"]),
+      loadThreats().catch(() => null),
     ]);
     const result = buildReport(
       currentAccess(state.companionAccess,now()) && state.companionAccess.monitoring && state.extensionWatch ? infos : infos.filter(x=>(state.scanExtensionIds || []).includes(x.id)),
@@ -39,6 +40,7 @@ export function createService(browser, now = Date.now) {
       state.choices,
       state.changes,
       now(),
+      threats,
     );
     let history = state.historyReview;
     if (history && (!Number.isSafeInteger(history.checkedAt) || history.checkedAt <= now() - 7 * 86400000 || history.checkedAt > now())) {

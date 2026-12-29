@@ -1,4 +1,4 @@
-import { ALARM, setGuard, refreshFeed, recentActivity, listedHost } from './scam-guard.mjs';
+import { ALARM, setGuard, refreshLists, recentActivity, listedHost, migrate, blockedBy } from './scam-guard.mjs';
 import { hostname, loadDatabase } from './protection.mjs';
 import { createBrowserScan } from './browser-scan.mjs';
 import {createAccess,currentAccess} from './account-access.mjs';
@@ -25,6 +25,8 @@ chrome.action.onClicked.addListener(() =>
 chrome.runtime.onInstalled.addListener((event) => {
   // Preserve the review available before account-based scan allowances launched.
   if(event.reason === 'update' && event.previousVersion && /^0\.[0-3]\./.test(event.previousVersion)) void chrome.management.getAll().then(infos=>chrome.storage.local.set({scanExtensionIds:infos.map(x=>x.id)}));
+  // Every update replaces the block rules and any downloaded list older than the new snapshot.
+  if (event.reason === 'update') void queueGuard(migrate).catch(() => {});
   if (event.reason === "install")
     void chrome.tabs.create({ url: chrome.runtime.getURL("review.html") });
 });
@@ -39,13 +41,21 @@ void watch();
 let guardQueue = Promise.resolve();
 const queueGuard = fn => { const result=guardQueue.then(fn); guardQueue=result.catch(()=>{}); return result; };
 const navigations = new Map(); let registered = false; let activityQueue=Promise.resolve();
+// Is this host blocked by the rules Chrome actually has (not a list that may have failed to install)? The
+// buckets written with each install answer in milliseconds; reading the rules back from Chrome takes seconds,
+// so that is only the fallback when the buckets are missing.
+async function blocked(host) {
+  const hit = await blockedBy(host).catch(() => undefined);
+  if (hit !== undefined) return hit;
+  const hosts = new Set();
+  for (const rule of await chrome.declarativeNetRequest.getDynamicRules()) for (const name of rule.condition.requestDomains || []) hosts.add(name);
+  return listedHost(host, hosts);
+}
 async function showScamWarning(details, kind='blocked') {
   const host=hostname(details.url); if (!host || details.frameId !== 0 || details.tabId < 0) return;
   const token=navigations.get(details.tabId);
   const {scamGuard}=await chrome.storage.local.get('scamGuard'); if (!scamGuard?.enabled) return;
-  // Use the actually installed rules, even if a later feed download failed to install.
-  const rules=await chrome.declarativeNetRequest.getDynamicRules();
-  if (!rules.some(rule=>listedHost(host,new Set(rule.condition.requestDomains || [])))) return;
+  if (!await blocked(host)) return;
   if (navigations.get(details.tabId)!==token) return;
   const current=await chrome.webNavigation.getFrame({tabId:details.tabId,frameId:0}).catch(()=>null);
   if (kind==='visited' && (!current || current.url!==details.url)) return;
@@ -87,8 +97,8 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
 });
 chrome.permissions.onAdded.addListener(navigationListeners);
 chrome.permissions.onRemoved.addListener(p=>{if(p.permissions?.includes('webNavigation'))void queueGuard(()=>setGuard(false));if(p.permissions?.includes('history'))void scanner.cancelHistory();});
-chrome.alarms.onAlarm.addListener(a=>{if(a.name===ALARM)void queueGuard(refreshFeed);});
-chrome.runtime.onStartup.addListener(()=>void queueGuard(refreshFeed));
+chrome.alarms.onAlarm.addListener(a=>{if(a.name===ALARM)void queueGuard(()=>refreshLists()).catch(()=>{});});
+chrome.runtime.onStartup.addListener(()=>void queueGuard(()=>refreshLists()).catch(()=>{}));
 navigationListeners();
 async function refreshPlan() {
   let allowed=false;

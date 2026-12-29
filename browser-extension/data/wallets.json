@@ -1,0 +1,25 @@
+{
+  "about": "Store ids that wallet makers publish on their own sites. Each id was read from the maker's own download page (source), not from a store search. An installed extension whose name reads as one of these wallets but whose id is not listed for that store is not the maker's. Wallets not listed here get no verdict. strict: the name is a common word, so an extension's name must also say wallet, crypto or similar before IRIS compares ids.",
+  "checkedAt": "2026-12-29",
+  "wallets": [
+    {"name": "MetaMask", "publisher": "MetaMask", "names": ["MetaMask"], "chrome": ["nkbihfbeogaeaoehlefnkodbefgpgknn"], "source": "https://metamask.io/download"},
+    {"name": "MetaMask Flask", "publisher": "MetaMask", "names": ["MetaMask Flask"], "chrome": ["ljfoeinjpaedjfecbmggjgodbgkmjkjk"], "source": "https://metamask.io/flask"},
+    {"name": "Phantom", "publisher": "Phantom", "names": ["Phantom"], "chrome": ["bfnaelmomeimhlpmgjnjophhpkkoljpa"], "source": "https://phantom.com/download"},
+    {"name": "Coinbase Wallet", "publisher": "Coinbase", "names": ["Coinbase", "Coinbase Wallet"], "chrome": ["hnfanknocfeofbddgcijnmhnfnkdnaad"], "source": "https://www.coinbase.com/wallet/downloads", "via": "The page's Download link (go.cb-w.com/wallet-download) leads to this Chrome Web Store id."},
+    {"name": "Rabby", "publisher": "Rabby", "names": ["Rabby"], "chrome": ["acmacodkjbdgmoleebolmdjonilkdbch"], "source": "https://rabby.io/"},
+    {"name": "OKX Wallet", "publisher": "OKX", "names": ["OKX", "OKX Wallet"], "chrome": ["mcohilncbfahbmgdjkbpemcciiolgcge"], "edge": ["pbpjkcldjiffchgbbndmhojiacbgflha"], "source": "https://web3.okx.com/download"},
+    {"name": "Trust Wallet", "publisher": "Trust Wallet", "names": ["Trust Wallet"], "strict": true, "chrome": ["egjidjbpglichdcondbcbdnbeeppgdph"], "source": "https://trustwallet.com/browser-extension"},
+    {"name": "Rainbow", "publisher": "Rainbow", "names": ["Rainbow"], "strict": true, "chrome": ["opfgelmcmbiajamepnmloijbpoleiama"], "edge": ["cpojfbodiccabbabgimdeohkkpjfpbnf"], "source": "https://rainbow.me/extension"},
+    {"name": "Keplr", "publisher": "Keplr", "names": ["Keplr"], "chrome": ["dmkamcknogkgcdfhhbddcghachkejeap"], "edge": ["ocodgmmffbkkeecmadcijjhkmeohinei"], "source": "https://www.keplr.app/get"},
+    {"name": "Solflare", "publisher": "Solflare", "names": ["Solflare"], "chrome": ["bhhhlbepdkbapadjdnnojkbgioiodbic"], "source": "https://solflare.com/download"},
+    {"name": "Bitget Wallet", "publisher": "Bitget", "names": ["Bitget", "Bitget Wallet", "BitKeep"], "chrome": ["jiidiaalihmmhddjgbnbgdfflelocpak"], "source": "https://web3.bitget.com/en/wallet-download"},
+    {"name": "Core", "publisher": "Core", "names": ["Core"], "strict": true, "chrome": ["agoakfejjabomempkjlepdflaleeobhb"], "source": "https://core.app/download"},
+    {"name": "Talisman", "publisher": "Talisman", "names": ["Talisman"], "strict": true, "chrome": ["fijngjgcjhjmmpcmkeiomlglpeiijkld"], "source": "https://talisman.xyz/download"},
+    {"name": "SubWallet", "publisher": "SubWallet", "names": ["SubWallet"], "chrome": ["onhogfjeacnfoofkfgppdlbmlmnplgbn"], "source": "https://www.subwallet.app/download.html"},
+    {"name": "Xverse", "publisher": "Xverse", "names": ["Xverse"], "chrome": ["idnnbdplmphpflfnlkomgpfbpcgelopg"], "source": "https://www.xverse.app/download"},
+    {"name": "Uniswap Extension", "publisher": "Uniswap", "names": ["Uniswap", "Uniswap Wallet", "Uniswap Extension"], "chrome": ["nnpmfplkfogfpmcngplhnbdnnilmcdcg"], "source": "https://wallet.uniswap.org/"},
+    {"name": "Slush", "publisher": "Slush", "names": ["Slush", "Sui Wallet"], "strict": true, "chrome": ["opcgpfmipidbgpenhmajoajpbobppdil"], "source": "https://slush.app/"},
+    {"name": "Petra", "publisher": "Petra", "names": ["Petra"], "strict": true, "chrome": ["ejjladinnckdgjemekebdpeokbikhfci"], "source": "https://petra.app/"},
+    {"name": "Enkrypt", "publisher": "Enkrypt", "names": ["Enkrypt"], "chrome": ["kkpllkodjeloidieedojogacfhpaihoh"], "edge": ["gfenajajnjjmmdojhdjmnngomkhlnfjl"], "source": "https://www.enkrypt.com/"}
+  ]
+}

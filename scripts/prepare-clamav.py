@@ -6,7 +6,8 @@ import hashlib, os, pathlib, shutil, subprocess, tempfile, urllib.request
 BASE = pathlib.Path(__file__).resolve().parent.parent
 CACHE = BASE / '.build' / 'upstream'
 CACHE.mkdir(parents=True, exist_ok=True)
-RELEASE = 'https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/'
+VERSION = '1.5.5'
+RELEASE = f'https://github.com/Cisco-Talos/clamav/releases/download/clamav-{VERSION}/'
 
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
@@ -20,8 +21,8 @@ def download(name, digest):
         raise RuntimeError('Upstream checksum mismatch: ' + name)
     return file
 
-pkg = download('clamav-1.5.4.macos.universal.pkg', 'df7fa753e2f9f67f3bc99b2a40a3be7ef559088c68ad6bdf66b4b5764e965bd6')
-source = download('clamav-1.5.4.tar.gz', '1af1117a228f1b5bc7fa91a0dabc37848a99e7d25188e9be8043332ce721dfd3')
+pkg = download(f'clamav-{VERSION}.macos.universal.pkg', 'b69eecbfc4eba394d7ee44b07abe9d0215801c14819465876b6e5c739205fb51')
+source = download(f'clamav-{VERSION}.tar.gz', '90284644e5568732c15fc4f4312fd0f09ac14c14e5b29fba3909d4da4e281b1e')
 bundle = pathlib.Path(os.environ.get('IRIS_APP_BUNDLE', str(BASE / 'dist' / 'IRIS Mac Companion.app')))
 target = BASE / '.build' / 'ClamAV-runtime'
 legacy = bundle / 'Contents' / 'Frameworks' / 'ClamAV'
@@ -31,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='iris-clam-build-') as stage:
     expanded = pathlib.Path(stage) / 'expanded'
     run('/usr/sbin/pkgutil', '--expand-full', str(pkg), str(expanded))
     for part in ('programs', 'libraries', 'documentation'):
-        payload = expanded / f'clamav-1.5.4.macos.universal-{part}.pkg' / 'Payload' / 'usr' / 'local' / 'clamav'
+        payload = expanded / f'clamav-{VERSION}.macos.universal-{part}.pkg' / 'Payload' / 'usr' / 'local' / 'clamav'
         run('/usr/bin/ditto', str(payload), str(target))
     # Ship only the three CLI tools used by IRIS; no upload or daemon tools.
     for file in (target / 'bin').iterdir():

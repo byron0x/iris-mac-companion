@@ -8,9 +8,12 @@ manifest=json.loads((root/'manifest.json').read_text())
 manifest.pop('key',None)
 out=root.parent/'dist';out.mkdir(exist_ok=True)
 archive=out/f"IRIS-Browser-Companion-{manifest['version']}.zip"
-files=['audit.mjs','service.mjs','worker.js','review.js','review.html','review.css','LICENSE','protection.mjs','scam-guard.mjs','warning.html','warning.js','data/crypto-phishing.json','data/source.json','data/SCAMSNIFFER-LICENSE']
+files=['audit.mjs','service.mjs','worker.js','review.js','review.html','LICENSE','THIRD-PARTY-NOTICES.txt','protection.mjs','scam-guard.mjs','threat-data.mjs','extension-threats.mjs','warning.html','warning.js','browser-scan.mjs','account-access.mjs']
+# The web app's design files, exact copies (tests/design-copies.test.mjs), and the extension's own sheet.
+files += ['iris-light.css','iris-mode.js','iris-stage.js','iris-motion.js','companion.css','companion-start.js']
+files += ['data/'+name for name in ['crypto-phishing.json','source.json','public-suffixes.json','safe-hosts.json','metamask-allowlist.json','malicious-extensions.json','wallets.json','SCAMSNIFFER-LICENSE','METAMASK-LICENSE','PUBLIC-SUFFIX-LIST-LICENSE']]
 files += ['assets/'+p.name for p in sorted((root/'assets').iterdir()) if p.is_file()]
-files += ['browser-scan.mjs', 'account-access.mjs']
+files += ['assets/fonts/'+p.name for p in sorted((root/'assets/fonts').iterdir()) if p.is_file()]
 with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
  z.writestr('manifest.json',json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')
  for file in files:z.write(root/file,file)
