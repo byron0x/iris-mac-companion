@@ -34,6 +34,12 @@ test('no verdict for other extensions, unknown wallets, or a store whose id we d
   for (const name of ['PhantomBuster', 'Trustpilot', 'Core Web Vitals', 'Rainbow Brackets', 'MetaMask Institutional', 'uBlock Origin', 'Ledger Live', 'Bitwarden Password Manager', 'Base', 'Trust', 'Core'])
     assert.equal(check(name), null, name);
   assert.equal(check('Core Wallet')?.wallet, 'Core', 'a common-word wallet needs a wallet word');
+  // Rainbow and Talisman are ordinary words: an unrelated extension with that name is never accused.
+  for (const name of ['Rainbow', 'Rainbow CSV', 'Rainbow Tabs', 'Talisman', 'Talisman - Red Hat', 'Lucky Talisman'])
+    assert.equal(check(name), null, name);
+  assert.equal(check('Rainbow Wallet')?.kind, 'not-real', 'with a wallet word the id is compared');
+  assert.equal(check('Talisman Wallet')?.wallet, 'Talisman');
+  assert.equal(check('Rainbow', 'opfgelmcmbiajamepnmloijbpoleiama')?.kind, 'real', 'the real Rainbow still says so');
   assert.equal(check('MetaMask', other, { installType: 'development', updateUrl: undefined })?.kind, 'not-real', 'a sideloaded copy is checked too');
   assert.equal(check('MetaMask', 'ejbalbakoplchlghecdalmeeeajnimhm', { updateUrl: 'https://edge.microsoft.com/extensionwebstorebase/v1/crx' }), null);
   assert.equal(check('OKX Wallet', 'b'.repeat(32), { updateUrl: 'https://edge.microsoft.com/extensionwebstorebase/v1/crx' })?.kind, 'not-real', 'OKX publishes an Edge id');
