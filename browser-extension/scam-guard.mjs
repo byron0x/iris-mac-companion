@@ -11,11 +11,15 @@ export const HOUR = 3600000;
 export const UNAVAILABLE = 'List update unavailable. The last installed snapshot is still protecting this browser.';
 export const HELD = 'A list update looked unusual, so IRIS kept the last good list.';
 const RAW = 'https://raw.githubusercontent.com/';
+// How often each list is fetched, never more than hourly. ScamSniffer's feed changes about once a day, so an
+// hourly check usually ends in a bodiless "not modified" answer. MetaMask's file changes almost every hour
+// (about a hundred commits on 29 Dec 2026), so every check would download it and rebuild half a million block
+// rules: four times a day is enough. The two extension lists change at most daily.
 export const SOURCES = {
-  scamsniffer: { kind: 'phishing', url: RAW + 'scamsniffer/scam-database/main/blacklist/domains.json', limit: 24e6 },
-  metamask: { kind: 'phishing', url: RAW + 'MetaMask/eth-phishing-detect/main/src/config.json', limit: 12e6 },
-  'chrome-mal-ids': { kind: 'extensions', url: RAW + 'The-Privacy-Commons-Institute/chrome-mal-ids/master/data/current-list.txt', limit: 4e6 },
-  malext: { kind: 'extensions', url: RAW + 'toborrm9/malicious_extension_sentry/main/Malicious-Extensions.csv', limit: 4e6 },
+  scamsniffer: { kind: 'phishing', url: RAW + 'scamsniffer/scam-database/main/blacklist/domains.json', limit: 24e6, every: HOUR },
+  metamask: { kind: 'phishing', url: RAW + 'MetaMask/eth-phishing-detect/main/src/config.json', limit: 12e6, every: 6 * HOUR },
+  'chrome-mal-ids': { kind: 'extensions', url: RAW + 'The-Privacy-Commons-Institute/chrome-mal-ids/master/data/current-list.txt', limit: 4e6, every: 6 * HOUR },
+  malext: { kind: 'extensions', url: RAW + 'toborrm9/malicious_extension_sentry/main/Malicious-Extensions.csv', limit: 4e6, every: 6 * HOUR },
 };
 const RULE_SIZE = 1000;
 const MAX_RULE_ID = 30000; // Chrome's limit on dynamic rules; ids above the list's own are simply not there
@@ -159,9 +163,11 @@ export async function migrate() {
 }
 
 const refused = reason => Object.assign(Error('List refused: ' + reason), { refused: true });
-async function download(url, limit, etag) {
-  const response = await fetch(url, { credentials: 'omit', cache: 'no-store', headers: etag ? { 'If-None-Match': etag } : {}, signal: AbortSignal.timeout(45000) });
-  if (response.status === 304) return { unchanged: true };
+// GitHub's raw files neither expose their ETag to extensions nor allow an If-None-Match header across origins
+// (its preflight answers 403), so the request stays simple and the browser's own cache revalidates it: an
+// unchanged file comes back as a "not modified" without a body, and its hash then matches the last one.
+async function download(url, limit) {
+  const response = await fetch(url, { credentials: 'omit', cache: 'no-cache', signal: AbortSignal.timeout(45000) });
   if (!response.ok) throw Error('Update unavailable');
   const reader = response.body.getReader(); const chunks = []; let size = 0;
   for (;;) {
@@ -171,7 +177,7 @@ async function download(url, limit, etag) {
   }
   const bytes = new Uint8Array(size); let offset = 0; for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
-  return { text: new TextDecoder().decode(bytes), sha256: digest, etag: response.headers.get('etag') };
+  return { text: new TextDecoder().decode(bytes), sha256: digest };
 }
 // A download, read with the same rules as the bundled build. Throws on anything malformed.
 function parse(id, text, filter) {
@@ -181,8 +187,8 @@ function parse(id, text, filter) {
 }
 const size = value => (value.hosts || value.ids).length;
 
-// One pass over the four sources, at most hourly each. A list that downloads, parses and keeps its size within
-// 10% of the last accepted one replaces it; any other is held back and noted, and the last good list stays.
+// One pass over the four sources, each at its own pace (SOURCES). A list that downloads, parses and keeps its size
+// within 10% of the last accepted one replaces it; any other is held back and noted, and the last good list stays.
 export async function refreshLists(now = Date.now()) {
   const { scamGuard, threatLists } = await chrome.storage.local.get(['scamGuard', 'threatLists']);
   if (!scamGuard?.enabled) return;
@@ -193,12 +199,12 @@ export async function refreshLists(now = Date.now()) {
   let filter, unavailable = false, held = false; const changed = new Set();
   for (const [id, source] of Object.entries(SOURCES)) {
     const s = { ...state.sources[id] };
-    if (Number.isSafeInteger(s.checkedAt) && s.checkedAt <= now && now - s.checkedAt < HOUR - 60000) { held ||= !!s.pending || s.note === 'refused'; unavailable ||= s.note === 'unavailable'; continue; }
+    if (Number.isSafeInteger(s.checkedAt) && s.checkedAt <= now && now - s.checkedAt < source.every - 60000) { held ||= !!s.pending || s.note === 'refused'; unavailable ||= s.note === 'unavailable'; continue; }
     s.checkedAt = now;
     try {
-      const got = await download(source.url, source.limit, s.etag);
+      const got = await download(source.url, source.limit);
       let value, sha = got.sha256;
-      if (got.unchanged || sha === s.sha256) {
+      if (sha === s.sha256) {
         if (!s.pending) { s.note = null; state.sources[id] = s; continue; }
         value = (await stored('pending:' + id))?.value; sha = s.pending.sha256; // the held list, unchanged since
         if (!value) { s.pending = null; s.note = null; state.sources[id] = s; continue; }
@@ -207,7 +213,6 @@ export async function refreshLists(now = Date.now()) {
         try { value = parse(id, got.text, filter); } catch { throw refused('malformed'); }
       }
       const verdict = judgeUpdate(s.count ?? baseline[id], size(value), s.pending && { count: s.pending.count, since: s.pending.since }, now);
-      s.etag = got.etag || s.etag;
       if (verdict.reason === 'empty') throw refused('empty');
       if (!verdict.accept) {
         // Keep the newest held download, so the list taken after the wait is the one the source serves then.
