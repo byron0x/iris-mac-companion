@@ -99,7 +99,7 @@ struct SecretsScreen: View {
         let count = result.findings.count
         return Group {
             Headline(Words.count(count) + (count == 1 ? " file needs you." : " files need you."), size: metrics.headline).arrive(0)
-            Lead(result.cancelled ? "Found before you stopped the search. Only you can see this." : "Searched " + searchedLine(result) + ". Only you can see this.").arrive(1)
+            Lead(result.cancelled ? "Found before you stopped the search. Only you can see this." : "Searched " + searchedLine(result) + ". " + (closely(result) ?? "Only you can see this.")).arrive(1)
             Button("Search again", action: search).irisButton(.line).padding(.top, 4).arrive(2)
         }
     }
@@ -107,7 +107,7 @@ struct SecretsScreen: View {
     private func emptyScene(_ result: SecretScanResult) -> some View {
         Group {
             Headline(result.cancelled ? "Search stopped." : "No recovery phrases found.", size: metrics.headline).arrive(0)
-            Lead((result.cancelled ? "Nothing found in " : "Searched ") + searchedLine(result) + ".",
+            Lead((result.cancelled ? "Nothing found in " : "Searched ") + searchedLine(result) + "." + (closely(result).map { " " + $0 } ?? ""),
                  tip: ("what this means", "IRIS only finds what it can read: words on paper, other drives and apps’ private storage are not searched. No match does not mean a wallet is safe.")).arrive(1)
             FolderChips(router: router).arrive(2)
             Button(result.cancelled ? "Search my files" : "Search again", action: search).irisButton(result.cancelled ? .white : .line, result.cancelled ? .big : .regular)
@@ -121,6 +121,12 @@ struct SecretsScreen: View {
             Lead("You dealt with every file IRIS found.").arrive(1)
             Button("Search again", action: search).irisButton(.line).padding(.top, 4).arrive(2)
         }
+    }
+
+    /// Said next to the result, because it changes how much the result is worth.
+    private func closely(_ result: SecretScanResult) -> String? {
+        guard result.picturesNotReadClosely > 0 else { return nil }
+        return Words.amount(result.picturesNotReadClosely, "picture", "pictures") + " could not be read closely. Restart your Mac, then search again."
     }
 
     private func searchedLine(_ result: SecretScanResult) -> String {
@@ -167,7 +173,7 @@ struct SecretsScreen: View {
                 }
             }
             Text("Results stay on this Mac and are gone when you quit IRIS.").iris(.body, 15.5).foregroundStyle(palette.soft)
-            if result.skipped > 0 || !result.unreadableFolders.isEmpty { searched(result).padding(.top, 20) }
+            if result.skipped > 0 || result.picturesNotReadClosely > 0 || !result.unreadableFolders.isEmpty { searched(result).padding(.top, 20) }
         }
     }
 
@@ -193,6 +199,11 @@ struct SecretsScreen: View {
             InfoRow("Folders", detail: Words.list(router.folders.filter(\.on).map(\.name)))
             InfoRow("Files read", detail: Words.number(result.filesChecked))
             if result.picturesChecked > 0 { InfoRow("Pictures read", detail: Words.number(result.picturesChecked)) }
+            if result.picturesNotReadClosely > 0 {
+                InfoRow("Not read closely", detail: Words.amount(result.picturesNotReadClosely, "picture", "pictures")) {
+                    InfoTip("pictures not read closely", "Your Mac’s text recognition did not answer, so small or unclear words may be missed. Restart your Mac, then search again.")
+                }
+            }
             if result.skipped > 0 {
                 InfoRow("Skipped", detail: Words.amount(result.skipped, "file", "files")) {
                     InfoTip("skipped files", "Files that are too large, locked, or of a kind IRIS cannot read. iCloud files that are not on this Mac are never downloaded.")

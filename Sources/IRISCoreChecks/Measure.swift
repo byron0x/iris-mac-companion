@@ -5,6 +5,32 @@ import IRISChecks
 /// `swift run IRISCoreChecks --measure <empty folder>`: false alarms on a corpus with no secrets in it,
 /// and speed on 5,000 files and 300 pictures. Only file names and counts are printed, never contents.
 enum Measure {
+    /// `--measure-pictures quick|fallback|exact`: how many drawn phrases each kind of reading finds.
+    /// "fallback" is what the search uses when the exact reading fails: quick, then quick and enlarged.
+    static func pictures(_ mode: String) throws {
+        let checks = PrivateChecks(), reader = CompanionMediaReader(), control = SecretSearchControl()
+        var bySize: [Int: [String: Int]] = [:], byFont: [String: [String: Int]] = [:], unread = 0
+        let start = Date()
+        for (f, font) in ["Helvetica", ".AppleSystemUIFont", "Menlo-Regular", "Avenir-Medium", "Times-Roman", "Georgia", "Courier", "Verdana", "AmericanTypewriter", "Noteworthy-Light"].enumerated() {
+            for size in [14, 20, 30, 48] {
+                for layout in 0..<3 {
+                    let words = PublishedVectors.bip39[(f + size + layout) % 24].split(separator: " ").map(String.init)
+                    let numbered = words.enumerated().map { "\($0.offset + 1). \($0.element)" }
+                    let lines = layout == 0 ? numbered : stride(from: 0, to: words.count, by: layout == 1 ? 3 : 6).map { r in (layout == 1 ? numbered : words)[r..<min(r + (layout == 1 ? 3 : 6), words.count)].joined(separator: layout == 1 ? "      " : " ") }
+                    let picture = try checks.drawPicture(lines, font: font, dark: (f + layout) % 2 == 0, size: CGFloat(size))
+                    let texts = mode == "exact" ? [reader.pictureText(picture, control: control)] : (mode == "fallback" ? [false, true] : [false]).map { reader.quickPictureText(picture, enlarged: $0) }
+                    if texts.allSatisfy({ $0 == nil }) { unread += 1 }
+                    let found = texts.compactMap { $0.flatMap { checks.recognizedPhrase($0)?.confidence } }
+                    let result = found.contains(.certain) ? "certain" : found.isEmpty ? "missed" : "likely"
+                    bySize[size, default: [:]][result, default: 0] += 1; byFont[font, default: [:]][result, default: 0] += 1
+                }
+            }
+        }
+        print("MEASURE pictures, \(mode): \(String(format: "%.1f", Date().timeIntervalSince(start))) s, \(unread) unread")
+        for (size, counts) in bySize.sorted(by: { $0.key < $1.key }) { print("  \(size) px: \(counts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))") }
+        for (font, counts) in byFont.sorted(by: { $0.key < $1.key }) { print("  \(font): \(counts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))") }
+    }
+
     static func run(_ folder: URL) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -112,7 +112,7 @@ public final class SecretSearchControl: @unchecked Sendable {
 /// RTF and Word 97 files (AppKit). Implementations must never use the network.
 public protocol SecretMediaReader: Sendable {
     /// A quick first reading of a picture: less exact, but ready at once. Nil when it failed.
-    func quickPictureText(_ data: Data) -> String?
+    func quickPictureText(_ data: Data, enlarged: Bool) -> String?
     /// Text recognised in a picture, or nil when the picture could not be read.
     func pictureText(_ data: Data, control: SecretSearchControl) -> String?
     /// Text of a PDF, with scanned pages recognised. `unreadPages` counts pages left out.
@@ -121,7 +121,7 @@ public protocol SecretMediaReader: Sendable {
     func richText(_ data: Data, type: String) -> String?
 }
 public extension SecretMediaReader {
-    func quickPictureText(_ data: Data) -> String? { nil }
+    func quickPictureText(_ data: Data, enlarged: Bool) -> String? { nil }
 }
 
 /// What a finding's file looked like when it was checked, so Delete can refuse a file that changed.
@@ -186,8 +186,6 @@ public final class SecretSearch: @unchecked Sendable {
     private var state = SecretScanProgress()
     private var lastProgress = Date.distantPast
     private var seen = Set<FileID>()
-    /// What the quick reading saw in pictures that still need the exact one. Kinds and hints, never words.
-    private var firstReading: [String: [SecretMatch]] = [:]
 
     struct FileID: Hashable { let device: UInt64; let inode: UInt64 }
     struct Candidate { let url: URL; let type: SecretFileType; let modified: Date?; let rank: Int }
@@ -345,21 +343,19 @@ public final class SecretSearch: @unchecked Sendable {
         case .richText, .pdf, .picture:
             guard let reader else { add(skipped: 1); finish(candidate, read: false); return true }
             if candidate.type == .picture {
-                func quick() -> [SecretMatch] { reader.quickPictureText(file.bytes).map { SecretFinder.matches(in: $0, fileName: name, recognized: true) } ?? [] }
+                func quick(enlarged: Bool = false) -> [SecretMatch]? { reader.quickPictureText(file.bytes, enlarged: enlarged).map { SecretFinder.matches(in: $0, fileName: name, recognized: true) } }
                 if quickly {
-                    matches = quick()
+                    matches = quick() ?? []
                     guard matches.contains(where: { $0.confidence == .certain }) else {
-                        lock.lock(); firstReading[url.path] = matches; lock.unlock()
                         return false
                     }
                 } else if let text = reader.pictureText(file.bytes, control: control) {
                     matches = SecretFinder.matches(in: text, fileName: name, recognized: true)
-                } else {
-                    // The exact reading failed: what the quick one saw still counts, and the picture counts as not fully read.
-                    lock.lock(); let seen = firstReading[url.path]; lock.unlock()
-                    matches = seen ?? quick()
-                    partial = true
-                }
+                } else if let first = quick() {
+                    // The exact reading failed: what quick ones see still counts, and the result says so.
+                    matches = first + (control.isCancelled ? [] : quick(enlarged: true) ?? [])
+                    if !control.isCancelled { lock.lock(); outcome.result.picturesNotReadClosely += 1; lock.unlock() }
+                } else { partial = true }
             } else if candidate.type == .pdf {
                 if let result = reader.pdfText(file.bytes, control: control) {
                     matches += SecretFinder.matches(in: result.text, fileName: name, recognized: true)

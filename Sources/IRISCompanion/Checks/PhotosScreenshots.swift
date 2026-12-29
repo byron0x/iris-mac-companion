@@ -19,6 +19,8 @@ public enum PhotosScreenshots {
         public var checked = 0
         /// Screenshots kept only in iCloud or that could not be read.
         public var unreadable = 0
+        /// Screenshots only the quick reading could read.
+        public var notReadClosely = 0
         public var denied = false
     }
 
@@ -82,8 +84,11 @@ public enum PhotosScreenshots {
             if control.isCancelled { return outcome }
             autoreleasepool {
                 let asset = assets.object(at: index)
-                if let image = picture(asset), let text = CompanionMediaReader.recognize(image, control: control, gate: reader.recognition) { settle(asset, matches(text)) }
-                else if !control.isCancelled { outcome.unreadable += 1; settle(asset, quick) }
+                guard let image = picture(asset) else { outcome.unreadable += 1; settle(asset, quick); return }
+                if let text = CompanionMediaReader.recognize(image, control: control, gate: reader.recognition) { settle(asset, matches(text)); return }
+                guard !control.isCancelled else { return }
+                outcome.notReadClosely += 1
+                settle(asset, SecretFinder.summarize(quick + matches(CompanionMediaReader.quickText(image, enlarged: true))))
             }
         }
         return outcome

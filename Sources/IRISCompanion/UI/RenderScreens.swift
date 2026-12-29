@@ -164,7 +164,7 @@ import UniformTypeIdentifiers
         r.filesChecked = 3_310; r.picturesChecked = 212
         return r
     }
-    static var noneResult: SecretScanResult { var r = SecretScanResult(); r.filesChecked = 3_310; r.picturesChecked = 212; r.skipped = 14; r.unreadableFolders = [home + "/Old laptop/Locked"]; return r }
+    static var noneResult: SecretScanResult { var r = SecretScanResult(); r.filesChecked = 3_310; r.picturesChecked = 212; r.picturesNotReadClosely = 3; r.skipped = 14; r.unreadableFolders = [home + "/Old laptop/Locked"]; return r }
 
     static var states: [RenderScreens.State] {
         typealias S = RenderScreens.State

@@ -33,16 +33,18 @@ extension CompanionModel {
         Task { [weak self] in
             if photos { _ = await PhotosScreenshots.requestAccess() }
             let outcome = await Self.runOnSearchThread {
-                var outcome = SecretSearch(roots: folders, reader: CompanionMediaReader(), control: control, ignoreKey: key, ignored: ignored, progress: update).run()
+                let reader = CompanionMediaReader()
+                var outcome = SecretSearch(roots: folders, reader: reader, control: control, ignoreKey: key, ignored: ignored, progress: update).run()
                 if photos && !control.isCancelled {
                     let files = outcome.result.filesChecked + outcome.result.picturesChecked, found = Set(outcome.result.findings.map(\.url)).count
-                    let pictures = PhotosScreenshots.search(reader: CompanionMediaReader(), control: control) { checked, total, more in
+                    let pictures = PhotosScreenshots.search(reader: reader, control: control) { checked, total, more in
                         var value = SecretScanProgress()
                         value.checked = files + checked; value.total = files + total; value.found = found + more; value.current = "Photos"
                         update(value)
                     }
                     outcome.result.findings += pictures.findings
                     outcome.result.picturesChecked += pictures.checked
+                    outcome.result.picturesNotReadClosely += pictures.notReadClosely
                     outcome.result.skipped += pictures.unreadable
                     outcome.result.cancelled = control.isCancelled
                 }

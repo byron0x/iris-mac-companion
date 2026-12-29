@@ -207,6 +207,9 @@ func unwrap<T>(_ value: T?) throws -> T { guard let value else { throw CheckFail
         if let index = CommandLine.arguments.firstIndex(of: "--measure"), index + 1 < CommandLine.arguments.count {
             try Measure.run(URL(fileURLWithPath: CommandLine.arguments[index + 1])); return
         }
+        if let index = CommandLine.arguments.firstIndex(of: "--measure-pictures"), index + 1 < CommandLine.arguments.count {
+            try Measure.pictures(CommandLine.arguments[index + 1]); return
+        }
         if let index = CommandLine.arguments.firstIndex(of: "--search-fixtures"), index + 1 < CommandLine.arguments.count {
             try FixtureSearch.run(URL(fileURLWithPath: CommandLine.arguments[index + 1])); return
         }

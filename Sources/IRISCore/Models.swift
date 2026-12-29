@@ -36,11 +36,18 @@ public struct Coverage: Codable, Sendable {
     public var filesSelected: Int?
     public var skippedFiles: Int?
     public var inaccessibleLocations: Int?
-    /// Wallet apps found and their verdicts (paths shortened to "~"). Older dashboards ignore it.
+    /// Wallet apps found and their verdicts (paths shortened to "~"). Saved on this Mac only.
     public var walletApps: [WalletAppResult]?
+    /// What the dashboard gets instead: that the check ran and how many apps it covered.
+    public var walletCheck: WalletCheck?
     public init(inventory: String = "notStarted", malware: String = "notStarted", signaturesUpdatedAt: String? = nil, limitations: [String] = []) {
         self.inventory = inventory; self.malware = malware; self.signaturesUpdatedAt = signaturesUpdatedAt; self.limitations = limitations
     }
+}
+public struct WalletCheck: Codable, Sendable, Equatable {
+    public var status: String
+    public var checked: Int
+    public var limitations: [String]
 }
 public struct ScanReport: Codable, Sendable {
     public var version = 1
@@ -50,6 +57,16 @@ public struct ScanReport: Codable, Sendable {
     public var coverage: Coverage
     public var findings: [Finding]
     public init(scannedItems: Int, coverage: Coverage, findings: [Finding]) { self.scannedItems = scannedItems; self.coverage = coverage; self.findings = findings }
+    /// The copy for the web dashboard. Which wallet apps someone uses stays on the Mac: only apps that
+    /// need action are sent, as findings.
+    public func forDashboard() -> ScanReport {
+        var copy = self
+        copy.coverage.walletApps = nil
+        copy.coverage.walletCheck = coverage.walletApps.map {
+            WalletCheck(status: "checked", checked: $0.count, limitations: ["Wallet apps outside Applications, Downloads and Desktop were not checked."])
+        }
+        return copy
+    }
 }
 public struct LocalItem: Codable, Sendable {
     public let path: String

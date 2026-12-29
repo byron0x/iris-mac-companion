@@ -273,7 +273,7 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
             if publishAgain { publishAgain = false; Task { await publish() } }
         }
         do {
-            var sharedReport = report
+            var sharedReport = report?.forDashboard()
             if let initial = sharedReport, (try JSONEncoder().encode(initial)).count > 380_000 {
                 sharedReport?.coverage.limitations.append("The web dashboard shows a shortened report. The complete review remains in the Mac app.")
                 while let value = sharedReport, (try JSONEncoder().encode(value)).count > 380_000, !value.findings.isEmpty { sharedReport?.findings.removeLast() }

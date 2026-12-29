@@ -27,9 +27,9 @@ public struct CompanionMediaReader: SecretMediaReader {
         return Self.recognize(image, control: control, gate: recognition)
     }
 
-    public func quickPictureText(_ data: Data) -> String? {
+    public func quickPictureText(_ data: Data, enlarged: Bool) -> String? {
         guard let image = Self.decode(data, maxPixels: maxPixels, maxMegapixels: maxMegapixels) else { return nil }
-        return image.width < 120 || image.height < 40 ? "" : Self.quickText(image)
+        return image.width < 120 || image.height < 40 ? "" : Self.quickText(image, enlarged: enlarged)
     }
 
     public func pdfText(_ data: Data, control: SecretSearchControl) -> (text: String, unreadPages: Int)? {
@@ -52,7 +52,7 @@ public struct CompanionMediaReader: SecretMediaReader {
             if graphics == nil, let provider = CGDataProvider(data: data as CFData) { graphics = CGPDFDocument(provider) }
             guard let graphics, let render = Self.render(graphics, page: index + 1, longestSide: 2_400) else { unread += 1; continue }
             if let words = Self.recognize(render, control: control, gate: recognition) { text += words + "\n" }
-            else { unread += 1; text += (Self.quickText(render) ?? "") + "\n" }
+            else { unread += 1; for enlarged in [false, true] { text += (Self.quickText(render, enlarged: enlarged) ?? "") + "\n\n" } }
         }
         return (text, unread)
     }
@@ -103,7 +103,17 @@ public struct CompanionMediaReader: SecretMediaReader {
 
     /// Vision's small, quick recogniser. It needs no preparation by macOS and reads clear screen text
     /// well, but misses faint, slanted or handwritten words that `recognize` can read.
-    static func quickText(_ image: CGImage) -> String? {
+    /// `enlarged` reads it at twice the size, which finds more small text but takes twice as long.
+    static func quickText(_ image: CGImage, enlarged: Bool = false) -> String? {
+        var image = image
+        if enlarged {
+            guard max(image.width, image.height) <= 5_000,
+                  let context = CGContext(data: nil, width: image.width * 2, height: image.height * 2, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width * 2, height: image.height * 2))
+            guard let bigger = context.makeImage() else { return nil }
+            image = bigger
+        }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .fast
         request.usesLanguageCorrection = false
