@@ -1,0 +1,7 @@
+Find recovery phrases before a thief does.
+
+• New: search your files and screenshots for recovery phrases, private keys and wallet backups. Everything stays on this Mac. English phrases only for now.
+• New: see whether your wallet apps are really signed by their makers.
+• A new look that matches the IRIS web app, in light and dark.
+• The malware check now covers hidden files, the inside of apps and files up to 1 GB in Downloads and Desktop.
+• Updated scanners: ClamAV 1.5.5 and KnockKnock 4.1.0.
