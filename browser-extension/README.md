@@ -1,22 +1,47 @@
-# IRIS — Your browser guardian companion
+# IRIS Browser Companion
 
-Manifest V3 companion for Chrome, Brave and Edge. Version 0.4.0 is published at https://chromewebstore.google.com/detail/aeamoplfjgalmokafhkcapgpbofinmfg. Version 0.4.1 was submitted for Chrome Web Store review on September 7, 2026, with automatic publication after approval. Version 0.4.0 includes combined scans, account plans and Pro monitoring; 0.4.1 adds the reward receipt described below.
+Manifest V3 companion for Chrome, Brave and Edge. Version 0.4.0 is published at https://chromewebstore.google.com/detail/aeamoplfjgalmokafhkcapgpbofinmfg. Version 0.4.1 (the reward receipt described below) was submitted for review on September 7, 2026. Version 0.5.0 in this folder is a release candidate and has not been submitted.
 
 ## Browser security in one place
 
-- Review extension access, keep recognized tools, and disable/restore supported extensions. Keep choices expire after 30 days or a version/permission change. Permissions are not malware verdicts.
-- Opt into extension-change monitoring: browser events update a toolbar review-count badge even when the review page is closed.
-- Opt into known-scam protection: declarative rules block top-level navigation to listed hostnames and their subdomains before the network request. A local warning offers dashboard, Mac-scan and wallet-approval follow-ups. Up to 100 already-open tabs are checked when enabling protection; these events are labeled already-open, not blocked-before-load.
-- Link checks and optional recent-history checks run locally. History checks inspect up to 5,000 entries from seven days, only on a user click; only matched hostnames are saved locally. This is not transaction simulation or proof that a wallet was compromised.
-- ScamSniffer's GPLv3 public database ships as a pinned snapshot. Protection updates it daily from the fixed public GitHub URL. The source has a seven-day delay. Updates are bounded, validated domain data, never executable code. Update failures keep installed protection and show a warning. Source metadata and license are in `data/`.
+- **Extensions.** One scan lists installed extensions in order of danger. An id on a public list of known malicious extensions is the top finding ("Known malicious extension"). An extension that uses the name of a well-known wallet without the id its maker publishes is "Not the real MetaMask" (or that wallet's name); the real ones say so quietly. Neither can be marked as trusted; both offer Turn off and Remove. Other extensions are reviewed by access: keep the ones you know, turn off or remove the rest. Turning off and trusting can be undone. Keep choices expire after 30 days or a version/permission change. Access is not a malware verdict, and an extension on no list can still be harmful.
+- **Recent sites.** The scan compares up to 5,000 history entries from seven days with the scam lists on this computer, only on a click. Only matched hostnames are saved locally, for seven days.
+- **Block known scam sites (Pro).** Declarative rules block top-level navigation to listed hostnames and the names below them before the request leaves the browser, then show a warning page with Go back as the main action and next steps. Up to 100 already-open tabs are checked when protection is turned on; those warnings say the site was already open. There is no "continue anyway"; turning protection off is the way past a listing.
+- **Watch for extension changes (Pro).** Browser events update a count on the toolbar icon even when the page is closed.
+- **Check a link.** Free, local, and the same match as protection: the hostname or a name above it is listed. No match is never a verdict of safe.
+
+## Lists and how they update
+
+| Data | Source | Licence | Bundled file |
+| --- | --- | --- | --- |
+| Scam sites | ScamSniffer scam-database (7-day public delay) and MetaMask eth-phishing-detect | GPL-3.0; DBAD 1.2 | `data/crypto-phishing.json` (merged) |
+| Never blocked | Public Suffix List (private section included), MetaMask's allowlist, `data/safe-hosts.json` | MPL-2.0; DBAD 1.2; own | `data/public-suffixes.json`, `data/metamask-allowlist.json` |
+| Malicious extension ids | chrome-mal-ids (The Privacy Commons Institute) and malext.io's malicious_extension_sentry | CC BY 4.0 | `data/malicious-extensions.json` (merged) |
+| Wallet ids | Each maker's own download page, linked per wallet | | `data/wallets.json` |
+
+ScamSniffer's list names whole hosting services (Google Sites, Cloudflare R2, IPFS gateways), and a block rule covers every name below a host, so those entries would block every site on the service. A host that is a public suffix, on MetaMask's allowlist (or below an entry there) or on the short own list of shared platforms is therefore never blocked, at build time and again on every update. A listing with a path is dropped, never cut back to its host. Listed tenants such as `something.r2.dev` stay blocked. `data/source.json` records each source's commit, SHA-256, counts and every host that was left out with the reason.
+
+With protection on, the lists update from fixed raw.githubusercontent.com addresses: ScamSniffer hourly, MetaMask and the extension lists every 6 hours (MetaMask's file changes about a hundred times a day). Requests are simple GETs revalidated by the browser cache; an unchanged file is recognised by its hash. A download that is malformed, empty, or more than 10% smaller or larger than the last accepted one is held back and the last good list keeps protecting; a held list is taken once its size has stayed within 10% of itself for 3 days. Updates are data, never code. A new release drops downloads older than its own snapshot, and an update from 0.4 replaces the old unfiltered rules.
+
+Rebuild the bundled data from the newest upstream commits (downloads about 30 MB, checks the sizes, writes `data/`):
+
+```sh
+node browser-extension/tools/build-data.mjs
+```
+
+With about 474,000 hosts, Chrome holds the list as 474 dynamic rules (limit 30,000 rules). Reading the rules back takes seconds, so each install also stores the hosts in 256 hashed buckets in IndexedDB; the warning page reads two or three buckets. The buckets are cleared before the rules change and written after, so a warning never trusts a stale copy.
+
+## Design
+
+The pages use the IRIS web app's design: `iris-light.css`, `iris-mode.js`, `iris-stage.js`, `iris-motion.js`, the pictures and the fonts in `assets/` are exact copies from `byron0x/undercoveriris-app` at the commit recorded in `tests/design-copies.test.mjs`, which checks their SHA-256. Never edit them here; copy newer files from the web app and update the test. Extension styles live in `companion.css`. `companion-start.js` clears the light field's carried-over shape before `iris-stage.js` runs: that script draws a single dot when a page reloads in its own shape (reported to the web app). No inline script or style, no remote fonts or images; the page policy is unchanged.
 
 ## Permissions and data
 
-Required: management (extension review and explicit changes), storage (preferences, undo, consent and bounded reports), declarativeNetRequest (local blocking), alarms (daily database refresh). Optional: history (on-demand recent review), webNavigation (warning-page handoff and already-open tab review when protection is enabled). No page-content, clipboard, wallet-secret, native-messaging or broad host permissions.
+Required: management (extension review and the changes you choose), storage (preferences, undo, consent and bounded reports), declarativeNetRequest (local blocking), alarms (plan check and list updates). Optional: history (on-demand recent review), webNavigation (warning page and the already-open tab check when protection is on). No page-content, clipboard, wallet-secret, native-messaging or host permissions. 0.5.0 adds no permission.
 
-Normal navigation URLs are processed transiently by navigation events and are not saved. Scam warning activity retains only hostnames, time and blocked/already-open status, at most 100 records for 30 days. Recent-history results expire after seven days. Expired records are pruned when the companion runs. Clear controls remove them immediately. No browsing URL is sent to the feed provider. GitHub sees normal request metadata for daily downloads.
+Normal navigation URLs are processed transiently by navigation events and are not saved. Scam warning activity keeps only hostname, time and blocked/already-open status, at most 100 records for 30 days. Recent-history results expire after seven days. Clear controls remove them at once. No browsing URL is sent to a list provider; GitHub sees ordinary request metadata.
 
-An optional 30-day connection allows only top-level https://app.undercoveriris.io to display the extension report directly in this browser profile. Protection's consent explains sharing warning hostnames and times. Recent-history sharing includes aggregate counts/date only. The report is not uploaded to the Mac relay or attached to an IRIS account. Other origins, frames, incognito, extensions and web-requested mutations are rejected. Consent is rechecked after asynchronous work. The Mac uses its separate encrypted pairing; direct native messaging and cross-profile browser-report synchronization are not implemented.
+An optional 30-day connection lets only top-level https://app.undercoveriris.io show the extension report in this browser profile, including the "Known malicious extension" and "Not the real …" findings. Recent-history sharing is aggregate counts and date only. The report is not uploaded to an IRIS server. Other origins, frames, incognito, extensions and web-requested changes are rejected.
 
 ## Build and verification
 
@@ -27,12 +52,10 @@ node --test browser-extension/tests/*.test.mjs
 python3 browser-extension/package.py
 ```
 
-The web repository's `tests/browser-companion.e2e.cjs` tests the real Chromium extension and a harmless fixture, with production traffic blocked. Release checks also exercise optional history in an isolated profile and verify the complete phishing block → warning → activity → opt-out flow against a local HTTP server. Never use a developer's browsing history or visit live scam sites for tests.
+The web repository's `tests/browser-companion.e2e.cjs`, `browser-history.e2e.cjs` and `browser-guard.e2e.cjs` drive the real extension (`IRIS_BROWSER_SOURCE=<this folder>`). The guard test's last step serves a 1,001-host ScamSniffer list and expects it to replace the bundled one; 0.5.0 holds such a list back by design, so that step needs a list within 10% of the bundled count. Never use a developer's browsing history or visit live scam sites for tests.
 
-The 0.4.1 ZIP and updated privacy disclosure are submitted to the existing store item. Keep `store/release.json` at the actually published version until Google serves the new package. The install link and extension ID remain unchanged.
+Keep `store/release.json` at the actually published version until Google serves the new package. The install link and extension ID remain unchanged.
 
-Copyright © 2026 HANS Society Foundation. GPL-3.0-only. ScamSniffer provides the GPLv3 threat data; Objective-See provides the attributed Mac components. Neither independently endorses IRIS. Support: support@joinhans.io.
+Version 0.4 requires one account connection for official scans. Free receives one manual browser scan per UTC calendar month; Pro receives unlimited scans and opt-in extension-change and known-scam monitoring. Cleanup remains available without Pro. Version 0.4.1 reports a minimal authenticated completion receipt after a completed scan so the account can claim its one-time UBAI scan bounty; no history, extension list, findings or file content is included.
 
-Version 0.4 requires one account connection for official scans. Free receives one manual browser scan per UTC calendar month; Pro receives unlimited scans and opt-in extension-change / known-scam monitoring. Cleanup remains available without Pro. Pairing sends a one-time ticket to IRIS; only an account credential and monthly attempt identifier go to the plan API. Scan data remains local. The exact IRIS origin is added to connect-src; there are no additional browser permissions.
-
-Version 0.4.1 reports a minimal authenticated completion receipt to IRIS after a completed scan, retrying if offline. This lets the connected account claim its one-time UBAI scan bounty. No browsing history, extension list, findings, or file content is included in that receipt.
+Copyright © 2026 HANS Society Foundation. GPL-3.0-only. Third-party data, fonts and design files: `THIRD-PARTY-NOTICES.txt`. None of the list providers endorses IRIS. Support: support@joinhans.io.
