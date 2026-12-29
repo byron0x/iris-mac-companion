@@ -92,7 +92,7 @@ extension CompanionModel {
         let confirm = NSAlert()
         confirm.alertStyle = .critical
         confirm.messageText = "Delete “\(finding.url.lastPathComponent)” for good?"
-        confirm.informativeText = "If this is your only copy, the wallet is gone for good. Write the words down first.\n\nIRIS deletes the file straight away. It does not go to the Trash."
+        confirm.informativeText = "If this is your only copy, the wallet is gone for good. Write the \(finding.kind == .privateKey ? "key" : "words") down first.\n\nIRIS deletes the file straight away. It does not go to the Trash."
             + (inCloud ? " iCloud Drive keeps deleted files in Recently Deleted for 30 days." : "")
             + " Copies in Time Machine or other backups are not deleted."
         confirm.addButton(withTitle: "Cancel")
