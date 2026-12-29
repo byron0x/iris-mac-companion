@@ -89,19 +89,22 @@ async function filters() {
   return { index: suffixIndex(rules), safe: safeList(own.hosts, [...allow, ...(latest?.allow || [])]) };
 }
 
-// Reading the installed rules back takes seconds with half a million hosts, so neither step does: every id
-// IRIS could have used is removed, and the hosts are kept in buckets for the warning page.
-async function installRules(domains) {
-  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: Array.from({ length: MAX_RULE_ID }, (_, i) => i + 1), addRules: blockRules(domains) });
+async function writeBlocked(fill) {
   const db = await database();
   try {
     await new Promise((resolve, reject) => {
-      const t = db.transaction('blocked', 'readwrite'), s = t.objectStore('blocked');
-      s.clear();
-      if (domains.length) { shard(domains).forEach((bucket, i) => s.put(bucket, i)); s.put(domains.length, 'count'); }
+      const t = db.transaction('blocked', 'readwrite'); fill(t.objectStore('blocked'));
       t.oncomplete = resolve; t.onerror = () => reject(t.error); t.onabort = () => reject(t.error);
     });
   } finally { db.close(); }
+}
+// Reading the installed rules back takes seconds with half a million hosts, so neither step does: every id
+// IRIS could have used is removed, and the hosts are kept in buckets for the warning page. The buckets are
+// marked missing before the rules change and complete only after, so a warning never trusts a stale copy.
+async function installRules(domains) {
+  await writeBlocked(s => s.clear());
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: Array.from({ length: MAX_RULE_ID }, (_, i) => i + 1), addRules: blockRules(domains) });
+  if (domains.length) await writeBlocked(s => { shard(domains).forEach((bucket, i) => s.put(bucket, i)); s.put(domains.length, 'count'); });
 }
 // The installed entry that blocks this host, or null; undefined when the buckets are missing (then ask Chrome).
 export async function blockedBy(host) {

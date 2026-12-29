@@ -85,7 +85,9 @@ export function extensionThreat(info, malicious, wallets) {
   if (malicious?.has(info.id)) return { kind: 'malicious' };
   const real = wallets?.byId?.get(info.id);
   if (real) return { kind: 'real', wallet: real.name };
-  if (!wallets?.byKey?.size || info.installType === 'development') return null; // an unpacked build the person loaded themselves
+  // Unpacked ("development") installs are checked too: malware that sideloads a fake wallet uses exactly that route,
+  // and for a developer's own build the words stay true: it is not the id the maker publishes.
+  if (!wallets?.byKey?.size) return null;
   const { keys, signal } = nameKeys(info.name || '');
   const wallet = keys.map(key => wallets.byKey.get(key)).find(Boolean);
   if (!wallet || (wallet.strict && !signal)) return null;

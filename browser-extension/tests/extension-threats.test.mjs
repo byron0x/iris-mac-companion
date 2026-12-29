@@ -30,11 +30,11 @@ test('a wallet name with another id is not the real one; the real id says so qui
   assert.equal(check('Phantom Evm Wallet')?.wallet, 'Phantom');
 });
 
-test('no verdict for other extensions, unknown wallets, own builds, or a store whose id we do not have', () => {
+test('no verdict for other extensions, unknown wallets, or a store whose id we do not have', () => {
   for (const name of ['PhantomBuster', 'Trustpilot', 'Core Web Vitals', 'Rainbow Brackets', 'MetaMask Institutional', 'uBlock Origin', 'Ledger Live', 'Bitwarden Password Manager', 'Base', 'Trust', 'Core'])
     assert.equal(check(name), null, name);
   assert.equal(check('Core Wallet')?.wallet, 'Core', 'a common-word wallet needs a wallet word');
-  assert.equal(check('MetaMask', other, { installType: 'development', updateUrl: undefined }), null);
+  assert.equal(check('MetaMask', other, { installType: 'development', updateUrl: undefined })?.kind, 'not-real', 'a sideloaded copy is checked too');
   assert.equal(check('MetaMask', 'ejbalbakoplchlghecdalmeeeajnimhm', { updateUrl: 'https://edge.microsoft.com/extensionwebstorebase/v1/crx' }), null);
   assert.equal(check('OKX Wallet', 'b'.repeat(32), { updateUrl: 'https://edge.microsoft.com/extensionwebstorebase/v1/crx' })?.kind, 'not-real', 'OKX publishes an Edge id');
   assert.equal(storeOf({ updateUrl: CWS }), 'chrome');
