@@ -1,11 +1,553 @@
 {
-  "source": "ScamSniffer Web3 Scam Database",
-  "sourceUrl": "https://github.com/scamsniffer/scam-database",
-  "commit": "1bc0b0354537dc7c3511f3d26ca03d2e7504b67e",
-  "sourceUpdatedAt": "2026-09-06T10:45:56Z",
-  "sourceDelayDays": 7,
-  "domains": 353343,
-  "sourceSHA256": "0fba33cea4fffd327537a17065182a15849aa838f06c1e4ed3fb126c82dd26aa",
-  "license": "GPL-3.0",
-  "scope": "Exact listed hostnames, not every subdomain. Snapshot only; newer and unlisted scams will be missed."
+  "version": 2,
+  "builtAt": "2026-12-29T12:02:30.555Z",
+  "updatedAt": 1798536092000,
+  "domains": 473784,
+  "scope": "Listed hosts and every name below them. Public suffixes, shared platforms and allowlisted sites are never blocked. A snapshot: newer and unlisted scams will be missed.",
+  "phishing": [
+    {
+      "id": "scamsniffer",
+      "name": "ScamSniffer",
+      "home": "https://github.com/scamsniffer/scam-database",
+      "licence": "GPL-3.0",
+      "licenceFile": "data/SCAMSNIFFER-LICENSE",
+      "delayDays": 7,
+      "count": 367764,
+      "invalid": 62,
+      "url": "https://raw.githubusercontent.com/scamsniffer/scam-database/4f2ecb88f2666266817c67b00658041964dd92c3/blacklist/domains.json",
+      "commit": "4f2ecb88f2666266817c67b00658041964dd92c3",
+      "committedAt": "2026-12-29T05:30:10Z",
+      "sha256": "817b9b886c69fce4fe1c6368cd8e0a617d90e72fe457e39d15349fbea79b9481"
+    },
+    {
+      "id": "metamask",
+      "name": "MetaMask eth-phishing-detect",
+      "home": "https://github.com/MetaMask/eth-phishing-detect",
+      "licence": "DBAD-1.2",
+      "licenceFile": "data/METAMASK-LICENSE",
+      "delayDays": 0,
+      "count": 117688,
+      "allow": 59,
+      "invalid": 7659,
+      "url": "https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/6ab40ce5cff07f465f94b0347ed4fac250af8409/src/config.json",
+      "commit": "6ab40ce5cff07f465f94b0347ed4fac250af8409",
+      "committedAt": "2026-12-29T09:21:32Z",
+      "sha256": "db0bf8711e9ba77b9575004559bf402a87a7345a59605785e86321f92a06a458"
+    }
+  ],
+  "extensions": [
+    {
+      "id": "chrome-mal-ids",
+      "name": "chrome-mal-ids, The Privacy Commons Institute",
+      "home": "https://github.com/The-Privacy-Commons-Institute/chrome-mal-ids",
+      "licence": "CC-BY-4.0",
+      "count": 9612,
+      "url": "https://raw.githubusercontent.com/The-Privacy-Commons-Institute/chrome-mal-ids/570a0b496d2a6edd3ae3bf4ca64f60b788926790/data/current-list.txt",
+      "commit": "570a0b496d2a6edd3ae3bf4ca64f60b788926790",
+      "committedAt": "2026-12-02T07:49:44Z",
+      "sha256": "397aaa7a708a74110932fee8d843c42f10aa650368c3cbae5a9cc8ca00640bde"
+    },
+    {
+      "id": "malext",
+      "name": "malext.io (malicious_extension_sentry)",
+      "home": "https://github.com/toborrm9/malicious_extension_sentry",
+      "licence": "CC-BY-4.0",
+      "count": 9235,
+      "url": "https://raw.githubusercontent.com/toborrm9/malicious_extension_sentry/661fc615360c32bffc70bf455636a8f469485bf5/Malicious-Extensions.csv",
+      "commit": "661fc615360c32bffc70bf455636a8f469485bf5",
+      "committedAt": "2026-12-28T20:44:25Z",
+      "sha256": "d8ddee89717fc044c26980cb2cc5d26f2b5b4ee1d32a8d1895d9ff3526451135"
+    }
+  ],
+  "extensionIds": 10043,
+  "publicSuffixList": {
+    "url": "https://publicsuffix.org/list/public_suffix_list.dat",
+    "fetchedAt": "2026-12-29T10:31:00.195Z",
+    "sha256": "1e517643606d13f3eff2f0b10e76e2617a257784f0737cd1e75e11134b6b52c7",
+    "rules": 10637,
+    "licence": "MPL-2.0",
+    "licenceFile": "data/PUBLIC-SUFFIX-LIST-LICENSE"
+  },
+  "neverBlocked": [
+    {
+      "host": "5ri6w-2iaaa-aaaad-qfoea-cai.raw.icp0.io",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "anonymousmixer.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "anonymousmixer.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "api3.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "arweave.mainnet.irys.xyz",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "beget.tech",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "cf-ipfs.com",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "cloudflare-ipfs.com",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "coinbase.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "connect-metamask.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "connect-metamask.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "curve.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "cusdcs.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "degen-express.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "degen-tips.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "ec2-3-95-161-176.compute-1.amazonaws.com",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "ec2-35-173-202-104.compute-1.amazonaws.com",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "eigenfoundations.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "eigenfoundations.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "eth-event.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "eth-tornadocash.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "ether-finance.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "events-zircuit.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "firefnd.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "flarefi.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "flarefifnd.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "flarefinetwork.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "flarelabs.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "flaresnetwork.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "galxe-check-info.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "great-site.net",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "imtoken.metamask.tools",
+      "reason": "allowlist",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "is.gd",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "karak-claim.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "launchpad-nodeai.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "layerzero-airdrop.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "lc.cx",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "loggiecid.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "magic.ly",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "mega-app.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "mega-fi.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megaappfi.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megaclaim.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megafifnd.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megafinetwork.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megafnd.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megafndfi.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megafndfi.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "megafndlabs.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "metamask-io.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "metamask-io.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "metamask.com",
+      "reason": "allowlist",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "opensea.app",
+      "reason": "allowlist",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "pknma-ciaaa-aaaad-qdxtq-cai.raw.icp0.io",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "psnft.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "r2.dev",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "r37ji-yiaaa-aaaad-qfpia-cai.raw.icp0.io",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "rseth-finance.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "s3-deprecated.us-east-1.amazonaws.com",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "sites.google.com",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "snip.ly",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "sonic-vote.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "start-zircuit.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "storage.googleapis.com",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "swaprdex.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "swaprdex.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "swaprfinance.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "swaprfinance.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "taobridge.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "taobridge.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "tiny.cc",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "tornadocashcommunity.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "tr.ee",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "tw1.ru",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "uploader.irys.xyz",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "velodrome.finance",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "vote-ondo.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "withdrawal-pendle.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "withdrawal-pendle.eth.link",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "wp.me",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "www.coinw.com",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "zircuit-staking.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "zircuitstaking.eth.limo",
+      "reason": "public suffix",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "ai-market.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "ai-marketltd.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "consenchain.eth.link",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "elyspump.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "eth-tornadocash.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "firelightfi.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "fxrprotocol.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "sparkdex.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "tarnadocash.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "temporary.site",
+      "reason": "safe list",
+      "source": "metamask"
+    },
+    {
+      "host": "tornadocashcommunity.eth.link",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "tornadoweb.eth.link",
+      "reason": "public suffix",
+      "source": "metamask"
+    },
+    {
+      "host": "trigarbitrage.eth.limo",
+      "reason": "public suffix",
+      "source": "metamask"
+    }
+  ]
 }

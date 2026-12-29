@@ -1,0 +1,12 @@
+{
+  "about": "Protocol sites from DefiLlama's directory that the scam list blocks and that were looked at by hand and kept blocked. tools/check-real-sites.mjs fails on a blocked site with $1 million or more that is neither here nor unblocked through data/safe-hosts.json. Real, active services go in data/safe-hosts.json instead.",
+  "checkedAt": "2026-12-29",
+  "sites": [
+    { "host": "rocketswap.cc", "decision": "keep blocked", "reason": "No real activity found on 29 Dec 2026." },
+    { "host": "butterswap.io", "decision": "keep blocked", "reason": "No real activity found on 29 Dec 2026." },
+    { "host": "comdex.app", "decision": "keep blocked", "reason": "No real activity found on 29 Dec 2026 (DefiLlama shows almost nothing locked)." },
+    { "host": "pistachio.fi", "decision": "keep blocked", "reason": "No real activity found on 29 Dec 2026." },
+    { "host": "topstrike.io", "decision": "keep blocked", "reason": "No real activity found on 29 Dec 2026 (nothing locked)." },
+    { "host": "astarfi.com", "decision": "keep blocked", "reason": "No real activity found on 29 Dec 2026 (nothing locked)." }
+  ]
+}

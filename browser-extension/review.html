@@ -1,139 +1,109 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Browser security · IRIS</title>
-    <link rel="stylesheet" href="review.css" />
-    <script type="module" src="review.js"></script>
-  </head>
-  <body>
-    <header>
-      <a href="review.html" class="brand"
-        ><img src="assets/iris-128.png" alt="" width="44" height="44" /><strong
-          >IRIS</strong
-        ><span>Your browser guardian companion</span></a
-      ><a
-        class="hans"
-        href="https://joinhans.io"
-        target="_blank"
-        rel="noopener noreferrer"
-        ><span>powered by</span
-        ><img src="assets/hans.png" alt="" width="28" height="28" /><strong
-          >HANS Society</strong
-        ></a
-      >
-    </header>
-    <main>
-      <section class="hero" id="scan">
-        <span class="eyebrow">YOUR BROWSER, MORE IN CONTROL</span>
-        <h1>Your browser, checked.<br /><em>Your next step, clear.</em></h1>
-        <p>
-          Review your extensions and spot known scam sites in recent browsing.
-          Keep the tools you trust. Take action on the things you don’t.
-        </p>
-        <div class="trust">
-          <span>Local review</span><span>No browsing data uploaded</span
-          ><span>Changes you can undo</span>
-        </div>
-      </section>
-      <div id="message" role="status" aria-live="polite" hidden></div>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b1396">
+<title>IRIS · Your browser</title>
+<script src="iris-mode.js"></script>
+<script src="companion-start.js"></script>
+<link rel="preload" href="assets/fonts/funnel-display-v3-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/funnel-sans-v3-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="iris-light.css">
+<link rel="stylesheet" href="companion.css">
+<script src="iris-motion.js" defer></script>
+<script type="module" src="review.js"></script>
+</head>
+<body class="companion-page">
+<a class="skip-link" href="#results">Skip to results</a>
+<header class="portal-topbar">
+  <a class="hans hans-powered hans-strip" href="https://joinhans.io" target="_blank" rel="noopener noreferrer" aria-label="Powered by HANS Society"><span>powered by</span><img src="assets/hans-icon.svg" alt="" width="30" height="30"><strong>HANS Society</strong></a>
+  <div class="bar">
+    <div class="bar-who"><a class="portal-brand" href="https://app.undercoveriris.io/" target="_blank" rel="noopener noreferrer" aria-label="IRIS web app"><img src="assets/iris-avatar.jpg" alt="" width="42" height="42"><b>IRIS</b></a><a class="hans hans-powered" href="https://joinhans.io" target="_blank" rel="noopener noreferrer" aria-label="Powered by HANS Society"><span>powered by</span><img src="assets/hans-icon.svg" alt="" width="30" height="30"><strong>HANS Society</strong></a></div>
+    <div class="header-account-actions"><a id="plan-link" class="btn btn-line btn-sm" href="https://app.undercoveriris.io/device?companion=browser#browser-companion" target="_blank" rel="noopener noreferrer">Connect account</a></div>
+  </div>
+</header>
+<main id="main">
+  <section class="scene top companion-scene" id="scan" aria-labelledby="headline">
+    <div class="slot" data-shape="device" aria-hidden="true"></div>
+    <div class="say">
+      <h1 id="headline">Find what’s hiding in your browser.</h1>
+      <p class="lead" id="lead">Your extensions and recent sites, checked on this computer.</p>
+      <div class="row scene-actions">
+        <button id="scan-browser" class="btn btn-white btn-big" type="button">Scan my browser</button>
+        <p class="scene-note"><span id="plan-status">Checking your IRIS plan…</span> <button class="iris-info" type="button" aria-label="About the scan" data-tip="IRIS lists your extensions and reads the last 7 days of history on this computer. Your browser asks before IRIS reads history. Nothing is uploaded.">i</button></p>
+      </div>
+      <small class="scene-date" id="scan-date"></small>
+      <span class="scan-visor" id="scan-visor" aria-hidden="true" hidden><i></i></span>
+      <p id="scan-status" class="sr-only" role="status" aria-live="polite"></p>
+    </div>
+  </section>
 
-      <section class="protection-panel scan-panel" aria-label="Browser scan">
-        <div class="plan-banner"><strong id="plan-status">Checking your IRIS plan…</strong><a id="plan-link" href="https://app.undercoveriris.io/device?companion=browser#browser-companion" target="_blank" rel="noopener noreferrer">Connect account ↗</a></div>
-        <button id="scan-browser" class="primary scan-cta">Scan my browser</button>
-        <p id="scan-status" role="status" aria-live="polite"></p>
-        <progress id="review-progress" max="3" value="0" aria-label="Browser scan progress"></progress>
-        <p id="scan-stages" class="muted"></p><p id="scan-date" class="muted"></p>
-        <h2 id="journey-summary"></h2>
-        <div id="mac-followup" class="guardian-next" hidden><strong>Finish the check on your Mac</strong><p class="muted">Don’t recognize an extension, or downloaded something from a flagged site? Your Mac companion can check startup software and accessible files for known threats. A browser warning alone does not mean your Mac is infected.</p><a class="primary" href="https://app.undercoveriris.io/device#device-content" target="_blank" rel="noopener noreferrer">Check my Mac with IRIS ↗</a> <a href="https://app.undercoveriris.io/wallet" target="_blank" rel="noopener noreferrer">Review wallet approvals ↗</a></div>
-      </section>
-      <section class="protection-panel">        <div class="history-review"><h3>Recent browsing</h3><p>Check up to 5,000 entries from the last 7 days. Your history is read locally only when you click below. If connected to IRIS, only the counts and check date appear in your web dashboard.</p>
-        <button id="history-check" class="primary">Scan again with history access</button><button id="history-clear" class="quiet">Forget check & remove history access</button><div id="history-result" aria-live="polite"></div></div>
-      </section>
-      <section class="review">
-        <div class="section-title">
-          <div>
-            <span class="eyebrow">A FEW USEFUL NEXT STEPS</span>
-            <h2>Your extension review</h2>
-          </div>
-          <button id="refresh" class="quiet">Refresh review</button>
-        </div>
-        <p id="summary" aria-live="polite">
-          Checking your installed extensions…
-        </p>
-        <p class="muted">
-          Broad permissions can be useful for tools you trust, including
-          password managers and wallets. Review the purpose before turning one
-          off.
-        </p>
-        <div id="findings"></div>
-      </section>
-      <section class="protection-panel" aria-label="Crypto phishing checks" id="protection">
-        <h2>IRIS Pro · Protection between scans</h2>
-        <label class="watch-toggle"><input type="checkbox" id="watch" /> Watch for extension changes</label>
-        <p class="muted">IRIS adds a badge when extensions need review, including new versions or changed permissions.</p>
-        <label class="watch-toggle"><input type="checkbox" id="scam-guard" /> Block known crypto-scam sites</label>
-        <p id="scam-guard-status" role="status">Protection is off until you enable it.</p>
-        <p class="muted">IRIS checks sites you visit or already have open. Listed hostnames and their subdomains are blocked locally, with a warning and practical next steps. Navigation permission lets IRIS show that warning; page contents and wallet secrets are not read.</p>
-        <p class="muted">The list updates daily from ScamSniffer’s public GitHub feed, which has a seven-day delay. Warning hostnames and times are saved for up to 30 days; if you connect IRIS, these appear in your web dashboard. Normal browsing is not saved.</p>
-        <button id="activity-clear" class="quiet">Clear scam warning activity</button><div id="scam-activity"></div>
-        <span class="eyebrow">CRYPTO PHISHING CHECK</span><h2>Check before you connect.</h2>
-        <p>Paste a link to check its hostname against a local list of known crypto-phishing sites.</p>
-        <form id="link-form"><label for="link">Website link</label><div class="link-entry"><input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com" maxlength="8192" /><button type="submit" class="primary">Check link</button></div></form>
-        <p id="link-result" role="status" aria-live="polite"></p>
-        <details><summary>Source and coverage</summary><p id="phishing-source">Loading packaged list details…</p><p>This is a snapshot with a 7-day source delay. Unlisted sites, newer scams and unlisted subdomains will be missed. No match does not mean safe. When enabled, the separate protection toggle blocks listed domains and their subdomains. IRIS does not inspect wallet transactions.</p><a href="https://github.com/scamsniffer/scam-database" target="_blank" rel="noopener noreferrer">Threat data by ScamSniffer · GPLv3 ↗</a></details>
-      </section>
-      <section class="connection">
-        <div>
-          <h2 id="connection-title">Bring this review into IRIS</h2>
-          <p id="connection-copy">
-            Connect once to share extension names, permission summaries and security-check counts with
-            app.undercoveriris.io in this browser for 30 days. No separate login
-            is needed.
-          </p>
-        </div>
-        <button id="connect" class="primary">Connect to IRIS ↗</button
-        ><button id="disconnect" class="quiet" hidden>Disconnect</button>
-      </section>
-      <details class="privacy">
-        <summary>Privacy, permissions and what this check covers</summary>
-        <p>
-          IRIS uses the browser’s management permission to list extensions and
-          perform changes you choose here. Storage remembers your review
-          choices, reversible changes and optional web connection in this
-          browser profile.
-        </p>
-        <p>
-          IRIS does not read page contents, clipboard text,
-          passwords or wallet secrets. It has no page-content access permissions and
-          uploads no scan data to an IRIS server. The optional history permission is used only when you start a recent-browsing check. Saved checks expire after 7 days and are removed when the companion next runs; raw history URLs are not saved by IRIS. When connected, the IRIS
-          website can read this browser’s extension report, monitoring status and recent-check counts directly. Matched history-check domains are not shared. Live scam warnings share only their hostname, time and whether a page was blocked or already open. Anyone
-          using this browser profile can open its local review. Disconnect to
-          stop sharing with the website.
-        </p>
-        <p>
-          The report reflects permissions reported by your browser. Site
-          restrictions may narrow access. This is an access review, not a
-          malware verdict. Individual site access can be changed in your
-          browser’s extension settings.
-        </p>
-        <button id="clear" class="quiet">Forget saved review choices</button>
-      </details>
-      <footer>
-        <p>
-          IRIS · HANS Society Foundation ·
-          <a href="mailto:support@joinhans.io">support@joinhans.io</a>
-        </p>
-        <p>
-          <a
-            href="https://github.com/byron0x/iris-mac-companion/tree/main/browser-extension"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Open-source software · GPLv3 ↗</a
-          >
-        </p>
-      </footer>
-    </main>
-  </body>
+  <div class="sheet companion-sheet" id="results" tabindex="-1">
+    <div id="message" class="note" role="status" aria-live="polite" hidden><span id="message-text"></span><span id="message-action"></span></div>
+
+    <section aria-labelledby="extensions-title">
+      <div class="sheet-head"><h2 id="extensions-title">Extensions</h2><p class="mute"><span id="summary" aria-live="polite">Checking your installed extensions…</span> <button id="refresh" class="link" type="button">Refresh</button></p></div>
+      <div id="findings" class="ext-list"></div>
+    </section>
+
+    <section class="also" aria-labelledby="also-title">
+      <h2 id="also-title">Also on this browser</h2>
+      <ul class="rows">
+        <li class="item" id="history">
+          <span class="ico"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></svg></span>
+          <div class="item-text"><b>Recent sites <button class="iris-info" type="button" aria-label="About recent sites" data-tip="Up to 5,000 visits from the last 7 days, compared with the scam lists on this computer. Only the counts reach your IRIS dashboard, never the sites.">i</button></b><small id="history-status">Not checked yet.</small></div>
+          <div class="item-act"><button id="history-check" class="btn btn-line btn-sm" type="button">Check recent sites</button><button id="history-clear" class="link" type="button" hidden>Forget this check</button></div>
+          <div id="history-result" class="item-more" aria-live="polite"></div>
+        </li>
+        <li class="item" id="protection">
+          <span class="ico"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.6c0 4 2.7 6.9 6.5 7.9 3.8-1 6.5-3.9 6.5-7.9V5z"/><path d="m7.2 10 2 2 3.8-4"/></svg></span>
+          <div class="item-text"><b>Block known scam sites <button class="iris-info" type="button" aria-label="About scam blocking" data-tip="Listed sites and the addresses below them are stopped before they load, with a warning page. Shared services such as Google Sites are never blocked as a whole. Lists update at most hourly. IRIS never reads page contents.">i</button></b><small id="scam-guard-status">Off.</small></div>
+          <label class="switch"><input type="checkbox" role="switch" id="scam-guard"><span class="sr-only">Block known scam sites</span></label>
+          <details class="item-more fold" id="activity" hidden><summary><span id="activity-title">Recent warnings</span><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary><ul id="scam-activity" class="rows small-rows"></ul><button id="activity-clear" class="link" type="button">Clear warnings</button></details>
+        </li>
+        <li class="item" id="watching">
+          <span class="ico"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.5"/></svg></span>
+          <div class="item-text"><b>Watch for extension changes <button class="iris-info" type="button" aria-label="About watching" data-tip="IRIS shows a count on its icon when an extension is added, updated or asks for more access.">i</button></b><small id="watch-status">Off.</small></div>
+          <label class="switch"><input type="checkbox" role="switch" id="watch"><span class="sr-only">Watch for extension changes</span></label>
+        </li>
+        <li class="item" id="link-check">
+          <span class="ico"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1"/><path d="M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1"/></svg></span>
+          <div class="item-text"><b><label for="link">Check a link</label></b><small>Before you connect a wallet or sign.</small></div>
+          <form id="link-form" class="item-more link-form" novalidate><input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com" maxlength="8192"><button type="submit" class="btn btn-solid">Check link</button></form>
+          <p id="link-result" class="item-more link-result" role="status" aria-live="polite" hidden></p>
+        </li>
+        <li class="item" id="connect-row">
+          <span class="ico"><img src="assets/iris-avatar.jpg" alt="" width="44" height="44"></span>
+          <div class="item-text"><b id="connection-title">Show this in IRIS</b><small id="connection-copy">Your dashboard sees extension names, access and counts for 30 days.</small></div>
+          <div class="item-act"><button id="connect" class="btn btn-line btn-sm" type="button">Connect to IRIS</button><button id="disconnect" class="btn btn-line btn-sm" type="button" hidden>Disconnect</button></div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="next" id="mac-followup" aria-labelledby="mac-title" hidden>
+      <span class="ico warn"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg></span>
+      <div><h3 id="mac-title">Finish the check on your Mac</h3><p>A browser finding is not proof of infection. Your Mac companion checks startup items and files.</p></div>
+      <div class="item-act"><a class="btn btn-solid btn-sm" href="https://app.undercoveriris.io/device#device-content" target="_blank" rel="noopener noreferrer">Check my Mac</a><a class="btn btn-line btn-sm" href="https://app.undercoveriris.io/wallet" target="_blank" rel="noopener noreferrer">Review wallet approvals</a></div>
+    </section>
+
+    <details class="fold privacy" id="privacy">
+      <summary>Privacy, data and sources<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary>
+      <div class="fold-body">
+        <p>Everything here runs in this browser. IRIS lists extensions and makes the changes you choose; it does not read page contents, passwords or wallet secrets, and uploads no scan data. History is read only when you start a check and is never saved by IRIS.</p>
+        <p>When you connect, the IRIS web app in this browser can read extension names, their access, the counts of recent checks and scam warnings (host and time) for 30 days. Disconnect to stop it.</p>
+        <p>Access shows what an extension could do, not proof of malware. The malicious-extension and wallet checks compare ids with public lists and the ids wallet makers publish; an extension on neither can still be harmful. No match is never a verdict of safe.</p>
+        <p id="phishing-source">Scam lists: ScamSniffer and MetaMask.</p>
+        <p><button id="clear" class="link" type="button">Forget saved review choices</button></p>
+      </div>
+    </details>
+  </div>
+</main>
+<footer class="portal-footer">
+  <a class="hans" href="https://joinhans.io" target="_blank" rel="noopener noreferrer" aria-label="Powered by HANS Society"><span>powered by</span><img src="assets/hans-icon.svg" alt="" width="40" height="40"><strong>HANS Society</strong></a>
+  <span>IRIS. On your side of the internet.</span>
+  <nav aria-label="About"><a href="https://github.com/byron0x/iris-mac-companion/tree/main/browser-extension" target="_blank" rel="noopener noreferrer">Open source</a><a href="mailto:support@joinhans.io">Support</a></nav>
+  <p class="credits">Scam lists by <a href="https://github.com/scamsniffer/scam-database" target="_blank" rel="noopener noreferrer">ScamSniffer</a> (GPL-3.0) and <a href="https://github.com/MetaMask/eth-phishing-detect" target="_blank" rel="noopener noreferrer">MetaMask</a>. Malicious extension ids modified from <a href="https://github.com/The-Privacy-Commons-Institute/chrome-mal-ids" target="_blank" rel="noopener noreferrer">chrome-mal-ids</a> by The Privacy Commons Institute and <a href="https://github.com/toborrm9/malicious_extension_sentry" target="_blank" rel="noopener noreferrer">malext.io</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+</footer>
+</body>
 </html>
