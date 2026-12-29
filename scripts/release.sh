@@ -21,7 +21,7 @@ while IFS= read -r -d '' file; do
     codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID_APPLICATION" "$file"
   fi
 done < <(find "$bundle/Contents/Frameworks" "$bundle/Contents/Helpers" -type f -print0)
-codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID_APPLICATION" "$bundle"
+codesign --force --options runtime --timestamp --entitlements Resources/IRIS.entitlements --sign "$DEVELOPER_ID_APPLICATION" "$bundle"
 codesign --verify --deep --strict "$bundle"
 # Sidecars for extended attributes can survive Archive Utility extraction of
 # symlinks and invalidate the sealed bundle. A release needs only file content,

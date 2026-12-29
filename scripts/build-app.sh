@@ -38,5 +38,6 @@ sparkle=$(python3 -c 'from pathlib import Path; p=list(Path(".build/artifacts").
 ditto "$sparkle" "$bundle/Contents/Frameworks/Sparkle.framework"
 # Remove build-machine metadata before signing, never from a user's installed app.
 xattr -cr "$bundle"
-codesign --force --sign - "$bundle"
+# The entitlements file holds only the Photos permission for the optional screenshot search.
+codesign --force --sign - --entitlements Resources/IRIS.entitlements "$bundle"
 printf 'Local development app: %s\n' "$bundle"

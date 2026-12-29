@@ -2,15 +2,15 @@
 
 IRIS Mac Companion is copyright © 2026 HANS Society Foundation and is released under GNU GPL version 3 only. See LICENSE. It is an independent project; inclusion does not imply endorsement.
 
-## KnockKnock 4.0.3
+## KnockKnock 4.1.0
 
 Created by Patrick Wardle and Objective-See; maintained by the Objective-See Foundation. GNU GPL version 3. All original notices, branding, resources and signatures are retained in the original app downloaded directly from its official release. IRIS invokes its documented command-line interface with `-whosthere -skipVT` and translates its local JSON inventory into a guided review. No VirusTotal calls or uploads are requested.
 
 - Project: https://objective-see.org/products/knockknock.html
-- Source: https://github.com/objective-see/KnockKnock/tree/1e1d93d0394ebf4ce6e114a9448ce7af55dc44cc
-- License: https://github.com/objective-see/KnockKnock/blob/1e1d93d0394ebf4ce6e114a9448ce7af55dc44cc/LICENSE
-- Original release: https://github.com/objective-see/KnockKnock/releases/download/v4.0.3/KnockKnock_4.0.3.zip
-- SHA-256: `1e1371ff6eb62e0866266a0744e90aa3bdc6b22cca0599afbd330ddf52663c69`
+- Source: https://github.com/objective-see/KnockKnock/tree/914f2c0c2d3f058f40b6d98ed303e8a1a6715eb3
+- License: https://github.com/objective-see/KnockKnock/blob/914f2c0c2d3f058f40b6d98ed303e8a1a6715eb3/LICENSE
+- Original release: https://github.com/objective-see/KnockKnock/releases/download/v4.1.0/KnockKnock_4.1.0.zip
+- SHA-256: `98eae6cda5a7e122e6c7e68622617c00d6533a909f505f002c93dd90941a3f9e`
 - Apple signing team: `VBG97UB4TA`
 
 ## ReiKey keyboard event-tap enumeration
@@ -22,22 +22,33 @@ Copyright © 2018 Objective-See / Patrick Wardle. GNU GPL version 3. IRIS adapts
 - License: https://github.com/objective-see/ReiKey/blob/83ceb8fca9e08dbc4e92a43ddf6ecd39c36bb37f/LICENSE.md
 - Adaptation copyright © 2026 HANS Society Foundation. This feature is an on-demand CoreGraphics snapshot; it does not claim to detect all keyloggers or provide continuous ReiKey monitoring.
 
-## ClamAV 1.5.4
+## ClamAV 1.5.5
 
 Copyright Cisco Systems, Inc. and contributors. GNU GPL version 2, with the exceptions, component licenses and notices supplied by the upstream project. ClamAV remains a separate executable; IRIS does not link libclamav into its binary. The release build downloads and verifies the original universal macOS package, then unpacks it without running its installer. IRIS modifies only the Mach-O library search paths so the separate executables and libraries work inside the IRIS app, and signs those files with the IRIS release identity. This is a modified ClamAV distribution, with no changes to the scanner source code. The exact upstream corresponding source archive is supplied alongside every binary release; the complete path-adjustment and packaging scripts are in this repository. Upstream documentation and its component notices are retained in the bundled runtime.
 
 - Project: https://www.clamav.net/
-- Source and licenses: https://github.com/Cisco-Talos/clamav/tree/clamav-1.5.4
-- Corresponding source archive: https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.tar.gz
-- Original package: https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.macos.universal.pkg
-- Package SHA-256: `df7fa753e2f9f67f3bc99b2a40a3be7ef559088c68ad6bdf66b4b5764e965bd6`
+- Source and licenses: https://github.com/Cisco-Talos/clamav/tree/clamav-1.5.5
+- Corresponding source archive: https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.tar.gz
+- Original package: https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.macos.universal.pkg
+- Package SHA-256: `b69eecbfc4eba394d7ee44b07abe9d0215801c14819465876b6e5c739205fb51`
+- Source archive SHA-256: `90284644e5568732c15fc4f4312fd0f09ac14c14e5b29fba3909d4da4e281b1e`
 - Apple signing team: `DE8Y96K9QP`
 
 The app fetches ClamAV definitions with the upstream `freshclam` updater. A signature match can be a false positive. Neither these scanners nor IRIS guarantee a device is free of malware.
 
+## Recovery-phrase word lists and test vectors
+
+The recovery-phrase check compares words with the BIP-39 English word list and the SLIP-39 word list. Both lists are built into IRIS unchanged, and the check confirms their published SHA-256 at every use.
+
+- BIP-39 English word list: https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt (BIP-39 is BSD-2-Clause licensed; the list is shared by the reference implementation, python-mnemonic, MIT License, Copyright (c) 2013 Pavol Rusnak)
+- SLIP-39 word list: https://github.com/satoshilabs/slips/blob/master/slip-0039/wordlist.txt (SatoshiLabs; also in python-shamir-mnemonic, MIT License, Copyright (c) 2018 Andrew R. Kozlik, Pavol Rusnak, Ondřej Vejpustek)
+- The test runner `IRISCoreChecks` uses the public test vectors from python-mnemonic (`vectors.json`) and python-shamir-mnemonic (`vectors.json`), MIT License. They are published examples, not anyone's wallet.
+
+MIT License: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## Distribution policy
 
-Publish the complete corresponding IRIS source for each binary release, including build and installation scripts and this file. Also upload `dist/clamav-1.5.4.tar.gz` alongside the binary in the same release, preserving its full upstream source/build instructions and licenses. If future releases modify or bundle an upstream scanner, first include that scanner's required notices and complete corresponding source for the exact distributed binary. Do not substitute attribution for the applicable license obligations. Do not include VirusTotal API credentials without an agreement permitting the intended IRIS use.
+Publish the complete corresponding IRIS source for each binary release, including build and installation scripts and this file. Also upload `dist/clamav-1.5.5.tar.gz` alongside the binary in the same release, preserving its full upstream source/build instructions and licenses. If future releases modify or bundle an upstream scanner, first include that scanner's required notices and complete corresponding source for the exact distributed binary. Do not substitute attribution for the applicable license obligations. Do not include VirusTotal API credentials without an agreement permitting the intended IRIS use.
 
 ## Browser threat data — ScamSniffer
 

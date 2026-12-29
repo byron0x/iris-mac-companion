@@ -31,6 +31,12 @@ signature = subprocess.run(["codesign", "-d", "--verbose=4", str(bundle)], check
 assert "runtime" in signature.stderr, "Hardened runtime is required"
 assert f"TeamIdentifier={args.team_id}" in signature.stderr
 assert "Timestamp=" in signature.stderr, "Secure timestamp is required"
+if tuple(map(int, args.version.split('.'))) >= (0, 5, 0):
+    entitlements = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(bundle)], check=True, capture_output=True).stdout
+    granted = plistlib.loads(entitlements) if entitlements.strip() else {}
+    assert granted == {"com.apple.security.personal-information.photos-library": True}, f"Unexpected entitlements: {sorted(granted)}"
+    for key in ("NSPhotoLibraryUsageDescription", "NSDesktopFolderUsageDescription", "NSDocumentsFolderUsageDescription", "NSDownloadsFolderUsageDescription"):
+        assert info.get(key), key
 for relative in ("MacOS/IRISCompanion", "Helpers/clamscan", "Helpers/freshclam", "Helpers/sigtool"):
     subprocess.run(["lipo", str(bundle / "Contents" / relative), "-verify_arch", "arm64", "x86_64"], check=True)
 subprocess.run(["xcrun", "stapler", "validate", str(bundle)], check=True)
