@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkLink, reviewHistory, updateBadge } from '../protection.mjs';
 import { createService, WEB_ORIGIN } from '../service.mjs';
-test('phishing matching uses the actual exact hostname and never treats no match as a verdict', () => {
+test('the link check matches like protection does: the real hostname or a name above it, never the path or user part', () => {
   const domains = new Set(['danger.example','xn--bcher-kva.example']);
   assert.equal(checkLink('https://DANGER.example./claim?seed=never-upload', domains).match, true);
   assert.equal(checkLink('https://danger.example@safe.example', domains).match, false);
   assert.equal(checkLink('https://safe.example/danger.example', domains).match, false);
-  assert.equal(checkLink('https://sub.danger.example', domains).match, false);
+  assert.deepEqual(checkLink('https://sub.danger.example', domains), { host: 'sub.danger.example', match: true, listed: 'danger.example' });
+  assert.equal(checkLink('https://notdanger.example', domains).match, false);
   assert.equal(checkLink('https://bücher.example', domains).match, true);
   assert.equal(checkLink('file:///private/secrets', domains).host, null);
   assert.equal(checkLink('javascript:alert(1)', domains).host, null);
