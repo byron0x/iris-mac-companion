@@ -12,6 +12,7 @@ const $ = selector => document.querySelector(selector);
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const count = n => WORDS[n] || n.toLocaleString('en-US');
 const plural = (n, one, many) => n === 1 ? one : many;
+const num = n => Number(n).toLocaleString('en-US');
 const when = at => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 let generation = 0, changing = false, checkingHistory = false, latest = null, lit = false, wasScanning = false, scrolled = false;
 let guardWant = null; // the protection switch while a change runs: shown as asked, not as stored
@@ -220,7 +221,7 @@ function renderHistory(value, scan) {
       : scan?.historyStatus === 'unavailable' ? 'Could not be checked this time.' : 'Checked as part of a scan.';
     return;
   }
-  $('#history-status').textContent = `${value.checkedCount} history entries checked · ${value.matchCount} flagged hostnames · ${when(value.checkedAt)}`;
+  $('#history-status').textContent = `${num(value.checkedCount)} history ${plural(value.checkedCount, 'entry', 'entries')} checked · ${num(value.matchCount)} flagged ${plural(value.matchCount, 'site', 'sites')} · ${when(value.checkedAt)}`;
   if (value.partial) root.append(node('small', 'History limit reached. Some entries from the last 7 days were not checked.'));
   if (!value.matchCount) { root.append(node('small', 'No matches in the checked history. Private windows and other profiles are not included.')); return; }
   const box = node('div', undefined, 'history-found');
@@ -228,7 +229,7 @@ function renderHistory(value, scan) {
   const hosts = node('ul');
   for (const item of value.matches.slice(0, 100)) hosts.append(node('li', item.host));
   box.append(hosts);
-  if (value.matchCount > 100) box.append(node('p', 'Showing the first 100 flagged hostnames.'));
+  if (value.matchCount > 100) box.append(node('p', 'Showing the first 100 flagged sites.'));
   const next = node('div', undefined, 'row');
   next.append(link('Review wallet approvals', WEB_ORIGIN + '/wallet', 'btn btn-solid btn-sm'), link('Check my Mac', WEB_ORIGIN + '/device#device-content', 'btn btn-line btn-sm'));
   box.append(next, node('p', 'Clearing browser history does not undo wallet signatures or remove downloaded files.'));
@@ -240,7 +241,7 @@ function renderProtection(report, paid) {
   else sw.checked = guardWant;
   const source = guard?.source;
   $('#scam-guard-status').textContent = guardWant === true ? 'Turning on. This takes a few seconds.' : guardWant === false ? 'Turning off…'
-    : guard?.enabled ? `On · ${source?.domains ? source.domains.toLocaleString() : 'Known'} hostnames · ${source?.fetchedAt ? 'updated ' + when(source.fetchedAt) : 'packaged list'}${guard.updateError ? ' · ' + guard.updateError : ''}`
+    : guard?.enabled ? `On · ${source?.domains ? `${num(source.domains)} ${plural(source.domains, 'site', 'sites')}` : 'Known scam sites'} · ${source?.fetchedAt ? 'updated ' + when(source.fetchedAt) : 'packaged list'}${guard.updateError ? ' · ' + guard.updateError : ''}`
       : paid ? 'Off.' : 'Included with IRIS Pro.';
   const events = report.security.activity;
   $('#activity').hidden = !events.length;
@@ -300,7 +301,7 @@ async function sourceLine(guard) {
     bundle ||= await bundledSource();
     const live = guard?.enabled && guard.source?.fetchedAt ? guard.source : null;
     const delay = bundle.phishing?.find(x => x.id === 'scamsniffer')?.delayDays ?? 7;
-    const text = `Scam lists: ${(live || bundle).domains.toLocaleString()} known scam hostnames from ScamSniffer and MetaMask, ${live ? 'updated ' + when(live.fetchedAt) : 'packaged ' + new Date(bundle.updatedAt).toLocaleDateString()}. ScamSniffer’s public list runs ${delay} days behind. A listing covers the addresses below it; shared services such as Google Sites are never blocked as a whole.`;
+    const text = `Scam lists: ${num((live || bundle).domains)} known scam sites from ScamSniffer and MetaMask, ${live ? 'updated ' + when(live.fetchedAt) : 'packaged ' + new Date(bundle.updatedAt).toLocaleDateString()}. ScamSniffer’s public list runs ${delay} days behind. A listing covers the addresses below it; shared services such as Google Sites are never blocked as a whole.`;
     if (text !== sourceText) $('#phishing-source').textContent = sourceText = text;
   } catch { $('#phishing-source').textContent = 'The packaged scam list is unavailable.'; }
 }
