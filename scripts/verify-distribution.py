@@ -37,6 +37,11 @@ if tuple(map(int, args.version.split('.'))) >= (0, 5, 0):
     assert granted == {"com.apple.security.personal-information.photos-library": True}, f"Unexpected entitlements: {sorted(granted)}"
     for key in ("NSPhotoLibraryUsageDescription", "NSDesktopFolderUsageDescription", "NSDocumentsFolderUsageDescription", "NSDownloadsFolderUsageDescription"):
         assert info.get(key), key
+    # The bundled fonts ship with their licences.
+    resources = bundle / "Contents/Resources"
+    assert sorted(p.name for p in (resources / "Design/Fonts").glob("*.ttf")), "Fonts are missing"
+    for licence in ("OFL-Funnel-Display.txt", "OFL-Funnel-Sans.txt", "OFL-IBM-Plex-Mono.txt"):
+        assert (resources / "Licenses" / licence).is_file(), licence
 for relative in ("MacOS/IRISCompanion", "Helpers/clamscan", "Helpers/freshclam", "Helpers/sigtool"):
     subprocess.run(["lipo", str(bundle / "Contents" / relative), "-verify_arch", "arm64", "x86_64"], check=True)
 subprocess.run(["xcrun", "stapler", "validate", str(bundle)], check=True)

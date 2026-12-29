@@ -17,9 +17,6 @@ extension CompanionModel {
     static let ignoreAccount = "secret-ignore-key"
     static let ignoredTagsKey = "ignoredSecretTags"
 
-    /// Desktop, Documents, Downloads, Pictures and iCloud Drive with its app folders (files already on this Mac).
-    var defaultSecretFolders: [URL] { SecretFolders.defaults() }
-
     // MARK: Recovery-phrase search
 
     func startSecretScan(folders: [URL]) {
@@ -29,7 +26,6 @@ extension CompanionModel {
         secretScan = SecretScanProgress()
         let key = (try? Keychain.load(Self.ignoreAccount)).flatMap { $0 }.flatMap { $0.count == 32 ? SymmetricKey(data: $0) : nil }
         let ignored = Set(UserDefaults.standard.stringArray(forKey: Self.ignoredTagsKey) ?? [])
-        let roots = folders.isEmpty ? defaultSecretFolders : folders
         let photos = PhotosScreenshots.enabled
         let update: @Sendable (SecretScanProgress) -> Void = { [weak self] value in
             Task { @MainActor in if let self, self.secretState.control === control { self.secretScan = value } }
@@ -37,7 +33,7 @@ extension CompanionModel {
         Task { [weak self] in
             if photos { _ = await PhotosScreenshots.requestAccess() }
             let outcome = await Self.runOnSearchThread {
-                var outcome = SecretSearch(roots: roots, reader: CompanionMediaReader(), control: control, ignoreKey: key, ignored: ignored, progress: update).run()
+                var outcome = SecretSearch(roots: folders, reader: CompanionMediaReader(), control: control, ignoreKey: key, ignored: ignored, progress: update).run()
                 if photos && !control.isCancelled {
                     let pictures = PhotosScreenshots.search(reader: CompanionMediaReader(), control: control)
                     outcome.result.findings += pictures.findings
@@ -85,7 +81,7 @@ extension CompanionModel {
 
     /// Deletes the file straight away (not to the Trash) after a confirmation whose default is Cancel.
     func deleteSecretFile(_ finding: SecretFinding) {
-        guard SecretRemoval.offered(for: finding.kind), finding.url.isFileURL, let fingerprint = secretState.fingerprints[finding.id] else { return }
+        guard SecretRemoval.offered(for: finding), let fingerprint = secretState.fingerprints[finding.id] else { return }
         if let failure = SecretRemoval.verify(fingerprint, kind: finding.kind) { alert("IRIS has not deleted this file", failure.localizedDescription); return }
         let inCloud = finding.url.path.contains("/Library/Mobile Documents/") || (try? finding.url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == true
         let confirm = NSAlert()

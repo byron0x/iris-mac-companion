@@ -62,3 +62,10 @@ IRIS uses the Sparkle project's MIT-licensed update framework. The official univ
 - Exact source: https://github.com/sparkle-project/Sparkle/tree/2.9.6
 - Binary artifact SHA-256: `8d5fb41d960b43f4a68aa14126bf62b098544ec8d191cdcc73eb14e63a8e7606`
 - App updates and their feed require Ed25519 signatures. The private update key remains in the publisher's Keychain; only its public key ships with IRIS.
+
+## Fonts: Funnel Display, Funnel Sans and IRIS Mono
+
+The Mac app's screens use static builds of Funnel Display and Funnel Sans, Copyright 2024 The Funnel Project Authors, and IRIS Mono, a modified build of IBM Plex Mono, Copyright © 2017 IBM Corp. with Reserved Font Name "Plex". Because the Plex build is modified, it carries another name, as its licence asks. All three are under the SIL Open Font License, Version 1.1, and are bundled with the app, not sold on their own. The complete licences are in Resources/Licenses (OFL-Funnel-Display.txt, OFL-Funnel-Sans.txt, OFL-IBM-Plex-Mono.txt) and in the app.
+
+- Funnel: https://github.com/Dicotype/Funnel
+- IBM Plex: https://github.com/IBM/plex

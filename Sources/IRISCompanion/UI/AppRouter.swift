@@ -1,5 +1,7 @@
 import SwiftUI
 import AppKit
+import IRISCore
+import IRISChecks
 
 enum AppSection: String, CaseIterable, Identifiable {
     case scan, secrets, quarantine, settings
@@ -39,7 +41,7 @@ struct SecretFolder: Identifiable, Codable, Equatable {
     /// Also read screenshots in the Photos library. Off until the person turns it on; macOS then asks for Photos access.
     @Published var photos: Bool { didSet { if persist { UserDefaults.standard.set(photos, forKey: Self.photosKey) } } }
     /// The engine reads the same setting (`PhotosScreenshots.settingKey`).
-    static let photosKey = "IRISPhotosScreenshotSearch"
+    static let photosKey = PhotosScreenshots.settingKey
     @Published var toast: String?
     /// True once every finding of a search has been dealt with, so the screen can say so instead of "nothing found".
     @Published var secretsCleared = false
@@ -79,18 +81,12 @@ struct SecretFolder: Identifiable, Codable, Equatable {
     /// The folders that are on. iCloud Drive brings the folders its apps show in it (Pages, Numbers, TextEdit and others).
     var chosenFolders: [URL] {
         folders.filter(\.on).flatMap { folder -> [URL] in
-            guard folder.path.hasSuffix(Self.iCloudSuffix) else { return [folder.url] }
-            let mobile = folder.url.deletingLastPathComponent()
-            let apps = ((try? FileManager.default.contentsOfDirectory(at: mobile, includingPropertiesForKeys: nil)) ?? [])
-                .filter { $0.lastPathComponent != "com~apple~CloudDocs" }
-                .map { $0.appendingPathComponent("Documents", isDirectory: true) }
-                .filter { FileManager.default.fileExists(atPath: $0.path) }
-            return [folder.url] + apps
+            folder.path.hasSuffix(Self.iCloudSuffix) ? SecretFolders.iCloudDrive(folder.url) : [folder.url]
         }
     }
     /// Something to search: a folder that is on, or the Photos screenshots.
     var canSearch: Bool { photos || folders.contains(where: \.on) }
-    static let iCloudSuffix = "/Library/Mobile Documents/com~apple~CloudDocs"
+    nonisolated static let iCloudSuffix = "/" + SecretFolders.iCloudDrivePath
 
     func toggle(_ folder: SecretFolder) {
         guard let index = folders.firstIndex(of: folder) else { return }

@@ -478,14 +478,20 @@ public enum SecretFolders {
     /// Pages, Numbers and TextEdit (each keeps its files in a Documents folder). Only files already
     /// on the Mac are read; the search never downloads.
     public static func defaults(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
-        var folders = ["Desktop", "Documents", "Downloads", "Pictures"].map { home.appendingPathComponent($0) }
-        let mobile = home.appendingPathComponent("Library/Mobile Documents")
-        folders.append(mobile.appendingPathComponent("com~apple~CloudDocs"))
+        ["Desktop", "Documents", "Downloads", "Pictures"].map { home.appendingPathComponent($0) } + iCloudDrive(home.appendingPathComponent(iCloudDrivePath))
+    }
+
+    /// Where iCloud Drive keeps its files, from the home folder.
+    public static let iCloudDrivePath = "Library/Mobile Documents/com~apple~CloudDocs"
+
+    /// iCloud Drive and the folders its apps show in it: each app keeps its files in a Documents
+    /// folder next to iCloud Drive's own.
+    public static func iCloudDrive(_ drive: URL) -> [URL] {
+        let mobile = drive.deletingLastPathComponent()
         let containers = (try? FileManager.default.contentsOfDirectory(at: mobile, includingPropertiesForKeys: nil)) ?? []
-        for container in containers.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where container.lastPathComponent != "com~apple~CloudDocs" {
-            let documents = container.appendingPathComponent("Documents")
-            if FileManager.default.fileExists(atPath: documents.path) { folders.append(documents) }
-        }
-        return folders
+        return [drive] + containers.filter { $0.lastPathComponent != drive.lastPathComponent }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .map { $0.appendingPathComponent("Documents", isDirectory: true) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 }

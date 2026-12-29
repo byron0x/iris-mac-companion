@@ -492,9 +492,8 @@ struct WalletTag: View {
     static func label(_ app: WalletAppResult) -> (text: String, tone: Tone) {
         switch app.verdict {
         case .genuine: return ("Signed by " + app.maker, .ok)
-        case .wrongSigner: return ("Wrong signer", .bad)
-        case .altered: return ("Changed after signing", .bad)
-        case .unconfirmed: return ("Not confirmed", .quiet)
+        case .wrongSigner, .altered: return (app.verdict.label, .bad)
+        case .unconfirmed: return (app.verdict.label, .quiet)
         }
     }
     var body: some View { let label = Self.label(app); Tag(label.text, label.tone) }

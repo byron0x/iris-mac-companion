@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import IRISCore
+import IRISChecks
 
 /// The recovery-phrase finder. Never shows the words, never a thumbnail: only the file, its folder and a safe hint.
 enum SecretsPhase {
@@ -58,7 +59,7 @@ struct SecretsScreen: View {
     private var startScene: some View {
         Group {
             Headline("Find recovery phrases before a thief does.", size: metrics.headline).arrive(0)
-            Lead("Everything stays on this Mac.", tip: ("the search", "IRIS reads your files and pictures on this Mac, with no account and no internet. What it finds is kept in memory only and is gone when you quit IRIS.")).arrive(1)
+            Lead("Everything stays on this Mac.", tip: ("the search", "IRIS reads your files and pictures on this Mac, with no account and no internet. It knows recovery phrases in English only. What it finds is kept in memory only and is gone when you quit IRIS.")).arrive(1)
             FolderChips(router: router).arrive(2)
             Button("Search my files", action: search).irisButton(.white, .big)
                 .disabled(!router.canSearch)
@@ -125,7 +126,7 @@ struct SecretsScreen: View {
         VStack(alignment: .leading, spacing: 18) {
             SheetTitle("What IRIS looks for")
             RowList {
-                CheckRow(symbol: "list.number", title: "Recovery phrases", detail: "12 to 24 words, also inside screenshots and scans.")
+                CheckRow(symbol: "list.number", title: "Recovery phrases", detail: "12 to 24 English words, also inside screenshots and scans.")
                 CheckRow(symbol: "key", title: "Private keys", detail: "Bitcoin, Ethereum and Solana keys.")
                 CheckRow(symbol: "externaldrive", title: "Wallet backups", detail: "Keystore files, wallet.dat and Electrum wallets.")
             }
@@ -209,7 +210,7 @@ struct SecretRow: View {
         }
     }
     /// A screenshot found in the Photos library, not a file on disk.
-    private var inPhotos: Bool { finding.url.scheme == "iris-photos" }
+    private var inPhotos: Bool { finding.url.scheme == PhotosScreenshots.scheme }
     private var name: String {
         guard inPhotos else { return finding.url.lastPathComponent }
         return finding.modified.map { "Screenshot from " + Words.day($0) } ?? "Screenshot"
@@ -228,7 +229,7 @@ struct SecretRow: View {
             Tag(tag.0, tag.1)
             HStack(spacing: 10) {
                 Button(inPhotos ? "Open Photos" : "Show in Finder", action: reveal).irisButton(.line, .small)
-                if finding.kind != .walletBackup && finding.url.isFileURL { Button("Delete file…", action: delete).irisButton(.line, .small) }
+                if SecretRemoval.offered(for: finding) { Button("Delete file…", action: delete).irisButton(.line, .small) }
                 Button("Ignore", action: ignore).irisLink(.soft)
                     .help("Don’t show this file again while it stays the same")
             }

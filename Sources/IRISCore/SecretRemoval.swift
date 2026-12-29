@@ -21,6 +21,8 @@ public enum SecretRemoval {
 
     /// Whether Delete may be offered for a finding at all.
     public static func offered(for kind: SecretKind) -> Bool { kind != .walletBackup }
+    /// Delete is offered for a phrase or key in a file, never for a wallet backup or a picture in Photos.
+    public static func offered(for finding: SecretFinding) -> Bool { offered(for: finding.kind) && finding.url.isFileURL }
 
     /// Checks the file without changing it.
     public static func verify(_ fingerprint: SecretFileFingerprint, kind: SecretKind) -> Failure? {
