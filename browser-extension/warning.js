@@ -14,6 +14,9 @@ if (value && value.at > Date.now() - 86400000) {
   $('#heading').textContent = 'No recent warning for this tab.';
   $('#explanation').textContent = 'Your recent warnings are in IRIS, under Block known scam sites.';
 }
+// The light field is decoration. It starts once the words are on screen: starting the graphics can take seconds
+// on a busy computer, and the words must not wait for it.
+document.head.append(Object.assign(document.createElement('script'), { src: 'iris-stage.js' }));
 // Going back one step would only reach the listed address again, which is blocked again. So this goes back past
 // it; with nothing before it, to a new tab.
 $('#back').addEventListener('click', () => {

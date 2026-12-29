@@ -53,6 +53,13 @@ test('the pages load only packaged files: no inline script or style, nothing rem
   assert.doesNotMatch(own, /@import/);
 });
 
+test('the words come first: each page starts the light field from its own script, after its first render', () => {
+  for (const [page, script] of [['review.html', 'review.js'], ['warning.html', 'warning.js']]) {
+    assert.doesNotMatch(read(page).toString(), /iris-stage\.js/, page + ' does not load the light field before its words');
+    assert.match(read(script).toString(), /src: 'iris-stage\.js'/, script + ' starts it');
+  }
+});
+
 test('0.5.0 keeps the 0.4.1 permissions, page policy and web connection', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.equal(m.version, '0.5.0');

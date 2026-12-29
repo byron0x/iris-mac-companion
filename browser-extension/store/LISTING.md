@@ -49,7 +49,7 @@ No permission changed since 0.4.0.
 Declare personally identifiable account identifiers, authentication credentials, and browsing-history/navigation handling and its limited local use plus explicit dashboard disclosure; do not claim the app never handles browsing data. Extension metadata is also disclosed. No advertising, sale, credit decisions or staff access. All executable code is packaged. The only downloads are four fixed public data files on raw.githubusercontent.com (two scam site lists, two malicious extension id lists). Each is size-bounded and validated, and a list that changes size by more than 10% is held back. No remote scripts, styles, fonts or expressions. GitHub receives ordinary request metadata only.
 
 ## Screenshots
-Five 1280x800 screenshots in this folder, taken in a temporary Chromium profile with example extensions and a local test server: never real scam navigation, real extensions of a person, or personal browsing history. The “Quick Coupons Finder” extension in them is example data added to the local malicious list for the picture.
+Five 1280x800 screenshots in this folder, taken in a temporary Chromium profile with example extensions and a local test server: never real scam navigation, real extensions of a person, or personal browsing history. The “Quick Coupons Finder” extension in them is example data added to the local malicious list for the picture, and the scam site shown, airdrop-claim.example, is made up; it takes the place of one listed host, so the count shown is the real one.
 1. `01-scan.png`: the start screen.
 2. `02-results.png`: results with a known malicious extension and a fake MetaMask at the top.
 3. `03-undo.png`: a fake wallet turned off, with Undo.

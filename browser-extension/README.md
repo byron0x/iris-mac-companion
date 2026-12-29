@@ -39,7 +39,7 @@ With about 474,000 hosts, Chrome holds the list as 474 dynamic rules (limit 30,0
 
 ## Design
 
-The pages use the IRIS web app's design: `iris-light.css`, `iris-mode.js`, `iris-stage.js`, `iris-motion.js`, the pictures and the fonts in `assets/` are exact copies from `byron0x/undercoveriris-app` at the commit recorded in `tests/design-copies.test.mjs`, which checks their SHA-256. Never edit them here; copy newer files from the web app and update the test. Extension styles live in `companion.css`. `companion-start.js` clears the light field's carried-over shape before `iris-stage.js` runs: that script draws a single dot when a page reloads in its own shape (reported to the web app). No inline script or style, no remote fonts or images; the page policy is unchanged.
+The pages use the IRIS web app's design: `iris-light.css`, `iris-mode.js`, `iris-stage.js`, `iris-motion.js`, the pictures and the fonts in `assets/` are exact copies from `byron0x/undercoveriris-app` at the commit recorded in `tests/design-copies.test.mjs`, which checks their SHA-256. Never edit them here; copy newer files from the web app and update the test. Extension styles live in `companion.css`. The pages start `iris-stage.js` from their own script once their words are on screen, since starting the graphics can take seconds on a busy computer. `companion-start.js` clears the light field's carried-over shape before `iris-stage.js` runs: that script draws a single dot when a page reloads in its own shape (reported to the web app). No inline script or style, no remote fonts or images; the page policy is unchanged.
 
 ## Permissions and data
 

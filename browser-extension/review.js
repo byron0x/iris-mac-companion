@@ -403,4 +403,10 @@ chrome.storage.onChanged.addListener(() => void refresh());
 for (const event of [chrome.management.onInstalled, chrome.management.onUninstalled, chrome.management.onEnabled, chrome.management.onDisabled]) event.addListener(() => void refresh());
 window.addEventListener('focus', () => void refresh());
 if (location.hash === '#scan') $('#scan-browser').focus({ preventScroll: true });
-void refresh();
+// The light field is decoration. It starts once the first results are on screen: starting the graphics can take
+// seconds on a busy computer, and the page must not wait for it. It then joins a scan that is already running.
+void refresh().finally(() => {
+  const stage = Object.assign(document.createElement('script'), { src: 'iris-stage.js' });
+  stage.onload = () => { if (lit) window.IRISStage?.scan(Infinity); };
+  document.head.append(stage);
+});
