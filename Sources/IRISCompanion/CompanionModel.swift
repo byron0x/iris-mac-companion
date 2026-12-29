@@ -341,7 +341,7 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
             }
             _ = try store.quarantine(path: item.path, expectedHash: hash)
             if let index = report?.findings.firstIndex(where: { $0.id == finding.id }) { report?.findings[index].resolved = true; report?.findings[index].cleanupStatus = "quarantined" }
-            message = "Item quarantined. You can restore it from the Mac app."; saveScan(); refreshReceipts(); Task { await publish() }
+            message = "Item quarantined. You can restore it in Quarantine."; saveScan(); refreshReceipts(); Task { await publish() }
         } catch { problem = error.localizedDescription }
     }
     func restore(_ receipt: QuarantineReceipt) {

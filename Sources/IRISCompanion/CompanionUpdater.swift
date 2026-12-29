@@ -1,7 +1,6 @@
 import AppKit
 import Combine
 import Sparkle
-import SwiftUI
 
 /// Sparkle verifies the signed feed and update before extracting or installing it.
 /// Preferences belong to Sparkle and persist across app launches.
@@ -50,22 +49,4 @@ import SwiftUI
         pendingRelaunch = nil; resume()
     }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development" }
-}
-
-struct CompanionUpdateSettings: View {
-    @ObservedObject var updater: CompanionUpdater
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label("Keep your guardian up to date", systemImage: "arrow.triangle.2.circlepath").font(.headline)
-                Spacer()
-                Text("Version \(updater.version)").font(.caption).foregroundStyle(.secondary)
-            }
-            Button("Check for Updates…") { updater.check() }.disabled(!updater.canCheck)
-            Toggle("Check for updates automatically", isOn: Binding(get: { updater.automaticChecks }, set: updater.setAutomaticChecks))
-            Toggle("Download updates automatically", isOn: Binding(get: { updater.automaticDownloads }, set: updater.setAutomaticDownloads)).disabled(!updater.automaticChecks)
-            Text("Updates are verified before installation. IRIS waits for an active scan to finish before restarting. Update checks contact GitHub; your scan results are not included.").font(.caption).foregroundStyle(.secondary)
-            if let date = updater.lastCheck { Text("Last checked \(date.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary) }
-        }.padding(20).background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
-    }
 }
