@@ -9,16 +9,17 @@ import CryptoKit
 /// - Byte buffers that held file contents are overwritten before they are released.
 /// - Files that live only in iCloud are never downloaded to be read; they are counted as skipped.
 public enum SecretFinder {
-    /// Everything found in one piece of UTF-8 text.
-    public static func matches(in text: UnsafeBufferPointer<UInt8>, fileName: String) -> [SecretMatch] {
-        PhraseDetector.detect(text) + KeyDetector.detect(text, fileName: fileName)
+    /// Everything found in one piece of UTF-8 text. `recognized` is text read from a picture or a
+    /// PDF, where a word may carry a one-letter recognition slip.
+    public static func matches(in text: UnsafeBufferPointer<UInt8>, fileName: String, recognized: Bool = false) -> [SecretMatch] {
+        PhraseDetector.detect(text, recognized: recognized) + KeyDetector.detect(text, fileName: fileName)
     }
     /// Same, for text that arrives as a String (picture and PDF text). The String itself cannot be wiped,
     /// so callers drop it as soon as this returns.
-    public static func matches(in text: String, fileName: String) -> [SecretMatch] {
+    public static func matches(in text: String, fileName: String, recognized: Bool = false) -> [SecretMatch] {
         var copy = Array(text.utf8)
         defer { wipe(&copy) }
-        return copy.withUnsafeBufferPointer { matches(in: $0, fileName: fileName) }
+        return copy.withUnsafeBufferPointer { matches(in: $0, fileName: fileName, recognized: recognized) }
     }
     /// A wallet backup recognised by its structure (keystore, Electrum file, Bitcoin Core wallet).
     public static func backup(in data: UnsafeBufferPointer<UInt8>, fileName: String) -> SecretMatch? { KeyDetector.backup(data, fileName: fileName) }
@@ -323,10 +324,10 @@ public final class SecretSearch: @unchecked Sendable {
         case .richText, .pdf, .picture:
             guard let reader else { add(skipped: 1); finish(candidate, read: false); return }
             if candidate.type == .picture {
-                if let text = reader.pictureText(file.bytes, control: control) { matches += SecretFinder.matches(in: text, fileName: name) } else { partial = true }
+                if let text = reader.pictureText(file.bytes, control: control) { matches += SecretFinder.matches(in: text, fileName: name, recognized: true) } else { partial = true }
             } else if candidate.type == .pdf {
                 if let result = reader.pdfText(file.bytes, control: control) {
-                    matches += SecretFinder.matches(in: result.text, fileName: name)
+                    matches += SecretFinder.matches(in: result.text, fileName: name, recognized: true)
                     partial = result.unreadPages > 0
                 } else { partial = true }
             } else if let text = reader.richText(file.bytes, type: (name as NSString).pathExtension.lowercased()) {

@@ -180,7 +180,7 @@ enum PhraseDetector {
 
     // MARK: Detection
 
-    static func detect(_ text: UnsafeBufferPointer<UInt8>) -> [SecretMatch] {
+    static func detect(_ text: UnsafeBufferPointer<UInt8>, recognized: Bool = false) -> [SecretMatch] {
         var matches: [SecretMatch] = []
         var run: [Word] = [], nearInRun = 0, pendingNear: Word?
         var slipRun: [Int16] = []
@@ -199,12 +199,15 @@ enum PhraseDetector {
             if word.slip >= 0 { slipRun.append(word.slip) } else { closeSlip() }
             if var near = pendingNear {
                 pendingNear = nil
-                if word.bip >= 0 { near.near = true; run.append(near); nearInRun += 1; run.append(word); return }
+                if word.bip >= 0 { near.near = true; run.append(near); nearInRun += 1; run.append(word); if word.sentenceEnd && !recognized { closeRun() }; return }
                 pendingNear = near; closeRun(); return
             }
-            if word.bip >= 0 { run.append(word); return }
-            // Up to two single-letter slips inside a long run keep an OCR error from hiding a phrase.
-            if run.count >= 4, nearInRun < 2, run.last?.near == false, nearBIP39(word) { pendingNear = word; return }
+            // In typed text a full stop ends a run: a phrase is not split by sentences. Recognised
+            // text keeps going, as text recognition adds stray full stops.
+            if word.bip >= 0 { run.append(word); if word.sentenceEnd && !recognized { closeRun() }; return }
+            // In recognised text, up to two single-letter slips inside a long run keep a recognition
+            // error from hiding a phrase. Typed text gets no such slack: "the" is one letter from "they".
+            if recognized, run.count >= 4, nearInRun < 2, run.last?.near == false, nearBIP39(word) { pendingNear = word; return }
             closeRun()
         }
         closeRun(); closeSlip()
@@ -228,17 +231,20 @@ enum PhraseDetector {
             return lines.sorted { ($0.first?.line ?? 0) < ($1.first?.line ?? 0) }.flatMap { evaluate(Array($0)) }
         }
         // In order of how much each reading can be trusted: numbered words, the run as written,
-        // the run read down columns, then the run as written with the phrase between a label or
-        // line start and a line end, leaving more list words around it.
+        // the whole grid read down columns, then the run as written with the phrase between a label
+        // or line start and a line end, leaving more list words around it.
         let numbered = numberedOrder(run), columns = columnOrder(run)
         if let numbered, case .certain(let match, _) = check(numbered, reach: .whole) { return [match] }
+        // Words numbered from 7 on are the end of a longer numbered phrase whose other words were
+        // not read: never a phrase of their own.
+        if run.allSatisfy({ $0.number >= 1 }), let lowest = run.map(\.number).min(), lowest > 1 { return likely(run).map { [$0] } ?? [] }
         // Phrases between blank lines are read one by one before the run is read as a whole.
         let paragraphs = split(run) { $1.line - $0.line >= 2 }
         if paragraphs.count > 1, paragraphs.allSatisfy({ $0.count >= 12 }) {
             let found = paragraphs.flatMap { evaluate($0) }
             if found.contains(where: { $0.confidence == .certain }) { return found }
         }
-        let readings: [(order: [Word]?, reach: Reach, asWritten: Bool)] = [(run, .whole, true), (columns, .whole, false), (run, .narrow, true), (columns, .narrow, false), (run, .wide, true)]
+        let readings: [(order: [Word]?, reach: Reach, asWritten: Bool)] = [(run, .whole, true), (columns, .whole, false), (run, .narrow, true), (run, .wide, true)]
         for reading in readings {
             guard let order = reading.order else { continue }
             switch check(order, reach: reading.reach) {
@@ -261,7 +267,7 @@ enum PhraseDetector {
         for start in 0..<min(2, run.count) {
             let label = run[start].letters
             var index = start, kept = Array(run[..<start])
-            while index + 1 < run.count, run[index].letters == label, run[index].number < 0, run[index + 1].number >= 0, run[index + 1].letters != label {
+            while index + 1 < run.count, run[index].letters == label, run[index].number < 0, run[index + 1].number >= 0 {
                 kept.append(run[index + 1]); index += 2
             }
             guard kept.count - start >= 12 else { continue }
@@ -280,17 +286,21 @@ enum PhraseDetector {
         return pieces
     }
 
-    /// Which windows of a run `check` tries. Whole: the run itself. Narrow: windows up to
-    /// `labelSlack` words shorter. Wide: windows further in, only when they start at the run's
-    /// start or after a label and end where a line or the run ends ("seed: <12 words>" with more
+    /// Which windows of a run `check` tries. Whole: the run itself. Narrow: aligned windows up to
+    /// `labelSlack` words shorter. Wide: aligned windows further in ("seed: <12 words>" with more
     /// list words on the next line).
     enum Reach { case whole, narrow, wide }
 
     /// The first window of the run that is a valid phrase, with where it lies in the run.
     static func check(_ words: [Word], reach: Reach) -> Check {
         let length = words.count
+        // A window shorter than its run ends where a line or the run ends, or before a label, and
+        // starts at the run's start or after a label; a narrow window may also start a line
+        // ("Seed phrase" on the line above). Windows in the middle of a line are word salad.
         func aligned(_ offset: Int, _ end: Int) -> Bool {
-            (offset == 0 || words[offset].labelled) && (end == length || words[end].labelled || words[end].line != words[end - 1].line)
+            let lineStart = offset > 0 && words[offset].line != words[offset - 1].line
+            let start = offset == 0 || words[offset].labelled || (reach == .narrow && lineStart)
+            return start && (end == length || words[end].labelled || words[end].line != words[end - 1].line)
         }
         for size in bip39Sizes where size <= length {
             let slack = length - size
@@ -299,7 +309,7 @@ enum PhraseDetector {
             case .narrow: if slack == 0 || slack > labelSlack { continue }
             case .wide: if slack <= labelSlack { continue }
             }
-            for offset in 0...slack where reach != .wide || aligned(offset, offset + size) {
+            for offset in 0...slack where reach == .whole || aligned(offset, offset + size) {
                 let window = words[offset..<offset + size]
                 guard !window.contains(where: { $0.near }) else { continue }
                 var indices = window.map { $0.bip }

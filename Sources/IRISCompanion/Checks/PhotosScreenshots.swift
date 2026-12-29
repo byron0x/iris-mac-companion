@@ -56,8 +56,8 @@ public enum PhotosScreenshots {
             }
             outcome.checked += 1
             progress(outcome.checked)
-            guard let image, !inCloud || image.width >= 600, let text = CompanionMediaReader.recognize(image, control: control) else { outcome.unreadable += 1; continue }
-            let found = SecretFinder.summarize(SecretFinder.matches(in: text, fileName: "Screenshot"))
+            guard let image, !inCloud || image.width >= 600, let text = CompanionMediaReader.recognize(image, control: control, gate: reader.recognition) else { outcome.unreadable += 1; continue }
+            let found = SecretFinder.summarize(SecretFinder.matches(in: text, fileName: "Screenshot", recognized: true))
             guard !found.isEmpty, let url = URL(string: scheme + "://asset/" + (asset.localIdentifier.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) else { continue }
             for match in found {
                 outcome.findings.append(SecretFinding(url: url, kind: match.kind, confidence: match.confidence, hint: match.hint, inPicture: true, modified: asset.creationDate, size: 0))

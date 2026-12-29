@@ -16,13 +16,15 @@ public struct CompanionMediaReader: SecretMediaReader {
     public var maxMegapixels = 200
     public var maxPDFPages = 500
     public var maxScannedPages = 30
+    /// Shared by the pictures of one search: once text recognition stops answering, the rest are skipped.
+    let recognition = RecognitionGate()
     public init() {}
 
     public func pictureText(_ data: Data, control: SecretSearchControl) -> String? {
         guard let image = Self.decode(data, maxPixels: maxPixels, maxMegapixels: maxMegapixels) else { return nil }
         // Icons and tiny pictures cannot hold readable words.
         if image.width < 120 || image.height < 40 { return "" }
-        return Self.recognize(image, control: control)
+        return Self.recognize(image, control: control, gate: recognition)
     }
 
     public func pdfText(_ data: Data, control: SecretSearchControl) -> (text: String, unreadPages: Int)? {
@@ -43,7 +45,7 @@ public struct CompanionMediaReader: SecretMediaReader {
             guard scanned < maxScannedPages else { unread += 1; continue }
             scanned += 1
             if graphics == nil, let provider = CGDataProvider(data: data as CFData) { graphics = CGPDFDocument(provider) }
-            guard let graphics, let render = Self.render(graphics, page: index + 1, longestSide: 2_400), let words = Self.recognize(render, control: control) else { unread += 1; continue }
+            guard let graphics, let render = Self.render(graphics, page: index + 1, longestSide: 2_400), let words = Self.recognize(render, control: control, gate: recognition) else { unread += 1; continue }
             text += words + "\n"
         }
         return (text, unread)
@@ -70,32 +72,94 @@ public struct CompanionMediaReader: SecretMediaReader {
 
     /// Recognises text and rebuilds its lines: observations on the same row are joined left to
     /// right, rows go top to bottom, so a grid of numbered words keeps its numbers next to its words.
-    static func recognize(_ image: CGImage, control: SecretSearchControl) -> String? {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        // Language correction could turn a list word into another word; read what is there.
-        request.usesLanguageCorrection = false
-        request.recognitionLanguages = ["en-US"]
+    static func recognize(_ image: CGImage, control: SecretSearchControl, gate: RecognitionGate? = nil) -> String? {
+        // Recognition can fail while macOS is still preparing its text model; one more try then.
+        for attempt in 0..<2 {
+            if gate?.stalled == true || control.isCancelled { return nil }
+            if attempt > 0 { Thread.sleep(forTimeInterval: 1) }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            // The list words are common English words, so English language correction reads them better
+            // ("female", not "temale"); a phrase still needs its checksum to count as certain.
+            request.usesLanguageCorrection = true
+            request.recognitionLanguages = ["en-US"]
+            guard let observations = perform(request, on: image, control: control, gate: gate) else { continue }
+            let lines = observations.compactMap { observation -> (CGRect, String)? in
+                guard let best = observation.topCandidates(1).first else { return nil }
+                return (observation.boundingBox, best.string)
+            }
+            return Self.repairListWords(Self.layout(lines))
+        }
+        return nil
+    }
+
+    /// Runs one request. The first recognition after an install or update can wait minutes while
+    /// macOS prepares its text model, and that wait cannot be cancelled. The search stops waiting on
+    /// Cancel, or after `RecognitionGate.limit`; the recognition finishes on its own and is dropped.
+    static func perform(_ request: VNRecognizeTextRequest, on image: CGImage, control: SecretSearchControl, gate: RecognitionGate?) -> [VNRecognizedTextObservation]? {
         let handler = VNImageRequestHandler(cgImage: image, options: [:])
         let token = control.onCancel { request.cancel() }
         defer { control.remove(token) }
         guard token != nil else { return nil }
-        // The first recognition after an install or update can wait minutes while macOS prepares
-        // its text model, and that wait cannot be cancelled. The search stops waiting on Cancel;
-        // the recognition finishes on its own and its text is dropped.
         let done = DispatchSemaphore(value: 0)
         let outcome = RecognitionOutcome()
         DispatchQueue.global(qos: .userInitiated).async {
-            outcome.succeeded = (try? handler.perform([request])) != nil
+            do { try handler.perform([request]); outcome.succeeded = true } catch { lastFailure.set(String(describing: error)) }
             done.signal()
         }
-        while done.wait(timeout: .now() + 0.1) == .timedOut { if control.isCancelled { return nil } }
-        guard outcome.succeeded, !control.isCancelled else { return nil }
-        let lines = (request.results ?? []).compactMap { observation -> (CGRect, String)? in
-            guard let best = observation.topCandidates(1).first else { return nil }
-            return (observation.boundingBox, best.string)
+        let started = Date()
+        while done.wait(timeout: .now() + 0.1) == .timedOut {
+            if control.isCancelled { return nil }
+            if Date().timeIntervalSince(started) > RecognitionGate.limit { gate?.stalled = true; return nil }
         }
-        return Self.layout(lines)
+        guard outcome.succeeded, !control.isCancelled else { return nil }
+        return request.results ?? []
+    }
+
+    /// Vision's last error, for the checks' messages. It describes the failure, never the picture.
+    public static var lastRecognitionFailure: String? { lastFailure.get() }
+    static let lastFailure = LockedText()
+    final class LockedText: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: String?
+        func get() -> String? { lock.lock(); defer { lock.unlock() }; return value }
+        func set(_ text: String) { lock.lock(); value = String(text.prefix(300)); lock.unlock() }
+    }
+
+    static let listWords = Set(SecretWordLists.bip39English + SecretWordLists.slip39)
+
+    /// Text recognition without language correction confuses look-alike letters: a small "l" and a
+    /// capital "I" ("sIush"), or a plain letter and an accented or hooked one ("ƒemale"). A word that
+    /// is a list word only once "I", "|" or "1" between letters become "l" and other Latin letters
+    /// become plain ones is read that way. A phrase still needs its checksum to count as certain.
+    public static func repairListWords(_ text: String) -> String {
+        var out = "", token = ""
+        func flush() {
+            defer { token = "" }
+            let suspect = token.contains { $0 == "I" || $0 == "|" || $0 == "1" || !$0.isASCII }
+            guard suspect, token.contains(where: \.isLowercase), !listWords.contains(token.lowercased()) else { out += token; return }
+            let plain = token.applyingTransform(StringTransform("Latin-ASCII"), reverse: false) ?? token
+            let repaired = String(plain.map { $0 == "I" || $0 == "|" || $0 == "1" ? "l" : $0 })
+            out += listWords.contains(repaired.lowercased()) ? repaired : token
+        }
+        for character in text {
+            if character.isLetter || character == "|" || (character == "1" && token.last?.isLetter == true) { token.append(character) }
+            else { flush(); out.append(character) }
+        }
+        flush()
+        return out
+    }
+
+    /// Whether text recognition stopped answering during this search.
+    final class RecognitionGate: @unchecked Sendable {
+        /// Far above the minutes macOS may take to prepare its text model the first time.
+        static let limit: TimeInterval = 600
+        private let lock = NSLock()
+        private var value = false
+        var stalled: Bool {
+            get { lock.lock(); defer { lock.unlock() }; return value }
+            set { lock.lock(); value = newValue; lock.unlock() }
+        }
     }
 
     /// Written once by the recognition thread before it signals, read after the wait.
