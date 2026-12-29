@@ -36,6 +36,8 @@ public struct Coverage: Codable, Sendable {
     public var filesSelected: Int?
     public var skippedFiles: Int?
     public var inaccessibleLocations: Int?
+    /// Wallet apps found and their verdicts (paths shortened to "~"). Older dashboards ignore it.
+    public var walletApps: [WalletAppResult]?
     public init(inventory: String = "notStarted", malware: String = "notStarted", signaturesUpdatedAt: String? = nil, limitations: [String] = []) {
         self.inventory = inventory; self.malware = malware; self.signaturesUpdatedAt = signaturesUpdatedAt; self.limitations = limitations
     }

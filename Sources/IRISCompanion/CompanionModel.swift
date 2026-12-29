@@ -3,6 +3,7 @@ import SwiftUI
 import AppKit
 import CryptoKit
 import IRISCore
+import IRISChecks
 
 struct Connection: Codable { let id: String; let token: String; let key: String; let expiresAt: Double }
 struct SavedScan: Codable { let report: ScanReport; let items: [String: LocalItem] }
@@ -22,6 +23,11 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
     @Published var keychainLocked = false
     @Published var access: CompanionAccess?
     @Published var watchState = WatchState()
+    // Private checks (CompanionModel+PrivateChecks.swift). Secret results stay in memory only.
+    @Published var secretScan: SecretScanProgress?
+    @Published var secretResult: SecretScanResult?
+    @Published var walletApps: [WalletAppResult] = []
+    let secretState = PrivateCheckState()
     private var watcher: ChangeWatcher?
     private var watchTask: Task<Void, Never>?
     private var pendingPaths = Set<String>()
@@ -33,7 +39,7 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
     let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/IRIS Companion")
     #endif
     lazy var engine = EngineService(root: support.appendingPathComponent("Engines"))
-    private var localItems: [String: LocalItem] = [:]
+    var localItems: [String: LocalItem] = [:]
     private var trustedFindings = TrustedFindings()
     private var connectingID: String?
     private var connection: Connection?
@@ -50,7 +56,7 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
         guard initialize else { return }
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         do { if let data = try Keychain.load("connection"), let value = try? JSONDecoder().decode(Connection.self, from: data), value.expiresAt > Date().timeIntervalSince1970 * 1000 { connection = value; connected = true } } catch { keychainLocked = true }
-        loadTrust(); loadScan(); refreshReceipts(); startPolling()
+        loadTrust(); loadScan(); restoreWalletApps(); refreshReceipts(); startPolling()
         watchState.enabled = UserDefaults.standard.bool(forKey: "proMonitoring")
     }
     var unresolved: [Finding] { (report?.findings ?? []).filter { !$0.resolved && ($0.trusted != true || $0.level == .threat) }.sorted { rank($0.level) < rank($1.level) } }
@@ -151,8 +157,9 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
                 progress = ScanProgress("keyboard", step: 2, message: "Checking keyboard access…"); message = progress!.message; await publish()
                 let keyboard = await Task.detached { KeyboardScanner.check() }.value
                 try Task.checkCancellation()
-                progress = ScanProgress("protections", step: 3, message: "Checking disk encryption, firewall and app protection…"); message = progress!.message; await publish()
+                progress = ScanProgress("protections", step: 3, message: "Checking disk encryption, firewall, app protection and wallet apps…"); message = progress!.message; await publish()
                 let safeguards = try await Task.detached { try SafeguardScanner.check(runner: engine.runner) }.value
+                let wallets = await Task.detached(priority: .utility) { WalletAppCheck.run(cancelled: { (try? engine.runner.checkCancellation()) == nil }) }.value
                 try Task.checkCancellation()
                 let work = Task.detached { try engine.scan(progress: update) }
                 let result = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel(); engine.runner.cancel() }
@@ -160,7 +167,7 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
                 report = keyboard.merging(into: result.0); report?.coverage.safeguards = safeguards
                 let enriched = await Task.detached { FindingInspector.enrich(keyboard.merging(into: result.0), items: result.1) }.value
                 try Task.checkCancellation()
-                report = enriched.0; report?.coverage.safeguards = safeguards; localItems = enriched.1; applyTrust(); saveScan()
+                report = enriched.0; report?.coverage.safeguards = safeguards; localItems = enriched.1; applyWalletApps(wallets); applyTrust(); saveScan()
                 message = ScanAssessment.summary(report!)
                 // Retry this small completion receipt after offline scans; no findings leave the Mac.
                 if let scanConnectionID, connection?.id == scanConnectionID {
@@ -271,7 +278,7 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
                 sharedReport?.coverage.limitations.append("The web dashboard shows a shortened report. The complete review remains in the Mac app.")
                 while let value = sharedReport, (try JSONEncoder().encode(value)).count > 380_000, !value.findings.isEmpty { sharedReport?.findings.removeLast() }
             }
-            let state = SharedState(version: 1, status: busy ? "scanning" : problem == nil ? (report.map { ScanAssessment.needsAttention($0) ? "attention" : "complete" } ?? "ready") : "attention", message: message, report: sharedReport, updatedAt: Date().timeIntervalSince1970 * 1000, capabilities: ["keyboardCheck", "fullDiskAccess", "trustFindings", "findingAssessment", "accountScans", "changeMonitoring"], progress: progress, access: access, monitoring: watchState)
+            let state = SharedState(version: 1, status: busy ? "scanning" : problem == nil ? (report.map { ScanAssessment.needsAttention($0) ? "attention" : "complete" } ?? "ready") : "attention", message: message, report: sharedReport, updatedAt: Date().timeIntervalSince1970 * 1000, capabilities: ["keyboardCheck", "fullDiskAccess", "trustFindings", "findingAssessment", "accountScans", "changeMonitoring", "walletApps"], progress: progress, access: access, monitoring: watchState)
             let box = try RelayCrypto.seal(state, key: RelayCrypto.decodeKey(c.key), direction: "report")
             let payload = try JSONSerialization.jsonObject(with: JSONEncoder().encode(box))
             let _: EmptyResponse = try await request(["action": "report", "id": c.id, "payload": payload], token: c.token)
@@ -433,6 +440,7 @@ struct ClaimResponse: Decodable { let id: String; let token: String; let expires
                 try await self.engine.prepare(progress: { _ in })
                 let engine = self.engine
                 let result = try await Task.detached { try engine.checkChanges(paths) }.value
+                self.watchForSecrets(paths)
                 if !Task.isCancelled {
                     var value = self.report ?? ScanReport(scannedItems: 0, coverage: Coverage(), findings: [])
                     for finding in result.0 { value.findings.removeAll { $0.id == finding.id }; value.findings.append(finding) }

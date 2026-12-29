@@ -22,7 +22,7 @@ enum Keychain {
         // Never replace a saved key merely because access was denied or the Keychain is locked.
         _ = try load(account)
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
-        let attributes: [String: Any] = [kSecAttrLabel as String: account == "local-report-key" ? "IRIS saved-scan encryption key" : "IRIS encrypted dashboard connection", kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        let attributes: [String: Any] = [kSecAttrLabel as String: account == "local-report-key" ? "IRIS saved-scan encryption key" : account == "secret-ignore-key" ? "IRIS key for ignored recovery-phrase results" : "IRIS encrypted dashboard connection", kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecSuccess { return }
         guard update == errSecItemNotFound, SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil) == errSecSuccess else { throw ScanError.commandFailed("IRIS could not save this connection securely in Keychain.") }
