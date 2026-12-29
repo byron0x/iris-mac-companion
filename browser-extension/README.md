@@ -1,6 +1,6 @@
 # IRIS Browser Companion
 
-Manifest V3 companion for Chrome, Brave and Edge. Version 0.4.0 is published at https://chromewebstore.google.com/detail/aeamoplfjgalmokafhkcapgpbofinmfg. Version 0.4.1 (the reward receipt described below) was submitted for review on September 7, 2026. Version 0.5.0 in this folder is a release candidate and has not been submitted.
+Manifest V3 companion for Chrome, Brave and Edge. Version 0.4.1 is published at https://chromewebstore.google.com/detail/aeamoplfjgalmokafhkcapgpbofinmfg. Version 0.5.0 was submitted for review on December 29, 2026.
 
 ## Browser security in one place
 
