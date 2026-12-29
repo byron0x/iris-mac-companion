@@ -64,14 +64,50 @@ public enum WalletApps {
     ]
 
     /// What the signature check of an app found. Built by the reader in IRISCompanion/Checks.
+    /// The team and name written inside a signature prove nothing on their own (a home-made
+    /// certificate can carry any), so only `anchored`, `verifiedTeam` and `verifiedAppStoreID`,
+    /// which come from code requirements, may make an app genuine.
     public struct Signature: Sendable, Equatable {
-        public enum State: Sendable, Equatable { case valid, unsigned, adHoc, broken, unknown }
+        public enum State: Sendable, Equatable {
+            /// Intact, and the certificate chain ends at Apple.
+            case valid
+            /// Intact, but signed with a certificate Apple did not issue.
+            case untrusted
+            case unsigned, adHoc
+            /// The app no longer matches its signature.
+            case broken
+            /// Could not be checked, or the seal cannot vouch for the app (a custom Finder icon).
+            case unknown
+        }
         public var state: State
+        /// The team written in the signature. Set only when the chain ends at Apple.
         public var teamID: String?
-        /// The leaf certificate's common name, for example "Developer ID Application: Ledger SAS (X6LFS5BQKN)".
+        /// The leaf certificate's name, for example "Developer ID Application: Ledger SAS (X6LFS5BQKN)". Set only when the chain ends at Apple.
         public var authority: String?
+        /// The signature satisfies "anchor apple generic". For a broken signature, only the signature itself was checked.
+        public var anchored: Bool
+        /// Signed for the Mac App Store (Apple's App Store certificate).
         public var appStore: Bool
-        public init(state: State, teamID: String?, authority: String?, appStore: Bool) { self.state = state; self.teamID = teamID; self.authority = authority; self.appStore = appStore }
+        /// A confirmed team of the maker whose Apple-issued Developer ID certificate signed the app.
+        public var verifiedTeam: String?
+        /// A confirmed App Store bundle id of the maker that the App Store signature carries.
+        public var verifiedAppStoreID: String?
+        public init(state: State, teamID: String? = nil, authority: String? = nil, anchored: Bool = false, appStore: Bool = false, verifiedTeam: String? = nil, verifiedAppStoreID: String? = nil) {
+            self.state = state; self.teamID = teamID; self.authority = authority; self.anchored = anchored; self.appStore = appStore; self.verifiedTeam = verifiedTeam; self.verifiedAppStoreID = verifiedAppStoreID
+        }
+    }
+
+    /// Code requirement for an Apple-issued Developer ID certificate of one team.
+    public static func developerIDRequirement(team: String) -> String? {
+        guard team.range(of: "^[A-Z0-9]{10}$", options: .regularExpression) != nil else { return nil }
+        return "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"\(team)\""
+    }
+    /// Code requirement for Apple's Mac App Store signature, optionally of one bundle id.
+    public static func appStoreRequirement(bundleID: String? = nil) -> String? {
+        let base = "anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.9] exists"
+        guard let bundleID else { return base }
+        guard bundleID.range(of: "^[A-Za-z0-9.-]{1,155}$", options: .regularExpression) != nil else { return nil }
+        return base + " and identifier \"\(bundleID)\""
     }
 
     public struct Match: Sendable { public let maker: WalletMaker; public let strong: Bool }
@@ -110,40 +146,57 @@ public enum WalletApps {
 
     public static func verdict(_ match: Match, signature: Signature, bundleID: String?) -> WalletAppVerdict {
         let maker = match.maker
+        // Nothing is called fake or changed without a confirmed team to compare with.
+        let accusable = match.strong && !maker.teams.isEmpty
         switch signature.state {
-        case .broken:
-            return match.strong ? .altered : .unconfirmed
         case .unknown:
             return .unconfirmed
-        case .unsigned, .adHoc:
-            return match.strong && !maker.selfBuilt && !maker.teams.isEmpty ? .wrongSigner : .unconfirmed
+        case .unsigned, .adHoc, .untrusted:
+            return accusable && !maker.selfBuilt ? .wrongSigner : .unconfirmed
+        case .broken:
+            if let team = signature.verifiedTeam, maker.teams.contains(team) { return .altered }
+            if maker.selfBuilt { return .unconfirmed }
+            // A damaged signature that cannot be traced to Apple is treated like no signature, so
+            // breaking a fake's signature on purpose does not make it look better.
+            return signature.anchored ? foreign(match, signature) : (accusable ? .wrongSigner : .unconfirmed)
         case .valid:
             if signature.appStore {
-                if let id = bundleID?.lowercased(), maker.appStoreBundleIDs.contains(where: { $0.lowercased() == id }) { return .genuine }
-                if let team = signature.teamID, maker.teams.contains(team) { return .genuine }
-                return .unconfirmed
+                if signature.verifiedAppStoreID != nil { return .genuine }
+                // The maker's team in the App Store, but a bundle id IRIS has not confirmed.
+                if let team = signature.teamID, maker.teams.contains(team) { return .unconfirmed }
+                return foreign(match, signature)
             }
-            guard !maker.teams.isEmpty else { return .unconfirmed }
-            if let team = signature.teamID, maker.teams.contains(team) { return .genuine }
-            let signer = (signature.authority ?? "").lowercased()
-            if maker.signerWords.contains(where: { signer.contains($0) }) { return .unconfirmed }
-            return match.strong ? .wrongSigner : .unconfirmed
+            if let team = signature.verifiedTeam, maker.teams.contains(team) { return .genuine }
+            return foreign(match, signature)
         }
     }
 
-    /// Who signed it, in plain words, from the signature.
+    /// Signed through Apple by someone other than the maker's confirmed team.
+    static func foreign(_ match: Match, _ signature: Signature) -> WalletAppVerdict {
+        guard match.strong, !match.maker.teams.isEmpty else { return .unconfirmed }
+        // The maker under another name (an older company, a second team): not confirmed, not fake.
+        let signer = (signature.authority ?? "").lowercased()
+        if match.maker.signerWords.contains(where: { signer.contains($0) }) { return .unconfirmed }
+        return .wrongSigner
+    }
+
+    /// Who signed it, in plain words. A name written in a signature Apple did not issue is never shown.
     public static func signerDescription(_ signature: Signature) -> String {
         switch signature.state {
         case .unsigned: return "Not signed"
         case .adHoc: return "Not signed by a developer"
+        case .untrusted: return "Not signed by a developer Apple knows"
         case .broken: return "Signature no longer matches the app"
         case .unknown: return "Signature could not be checked"
         case .valid:
-            if signature.appStore { return "Mac App Store" + (signature.teamID.map { " (\($0))" } ?? "") }
+            if signature.appStore { return "Mac App Store" }
             guard let authority = signature.authority else { return signature.teamID ?? "Unknown signer" }
             return String(authority.replacingOccurrences(of: "Developer ID Application: ", with: "").prefix(120))
         }
     }
+
+    /// The category of wallet-app findings in the review.
+    public static let category = "Wallet app"
 
     // MARK: Report findings
 
@@ -152,11 +205,11 @@ public enum WalletApps {
         let maker = String(result.maker.prefix(60)), name = String(result.name.prefix(120))
         switch result.verdict {
         case .wrongSigner:
-            return Finding(path: result.path, title: name, category: "Wallet app", level: .threat,
+            return Finding(path: result.path, title: name, category: category, level: .threat,
                            explanation: "This app is named like \(maker)’s wallet, but \(maker) did not sign it. Fake wallet apps steal recovery phrases. Don’t open it or type your words into it. Get the app from \(maker)’s own website.",
-                           evidence: ["Signed by: " + (result.signedBy ?? "Unknown"), "Checked against \(maker)’s confirmed signature"], action: .reveal, home: home)
+                           evidence: ["Signature: " + (result.signedBy ?? "Unknown"), "Checked against \(maker)’s confirmed signature"], action: .reveal, home: home)
         case .altered:
-            return Finding(path: result.path, title: name, category: "Wallet app", level: .threat,
+            return Finding(path: result.path, title: name, category: category, level: .threat,
                            explanation: "This copy of \(maker)’s app was changed after \(maker) signed it. Stealers change wallet apps this way. Don’t open it. Delete it and install a fresh copy from \(maker)’s own website.",
                            evidence: ["Signature: " + (result.signedBy ?? "No longer matches the app")], action: .reveal, home: home)
         case .genuine, .unconfirmed:
@@ -168,6 +221,18 @@ public enum WalletApps {
         results.map { r in
             let path = r.path.hasPrefix(home + "/") ? "~" + r.path.dropFirst(home.count) : r.path
             return WalletAppResult(name: String(r.name.prefix(120)), maker: r.maker, path: path, version: r.version.map { String($0.prefix(40)) }, verdict: r.verdict, signedBy: r.signedBy.map { String($0.prefix(120)) })
+        }
+    }
+}
+
+extension WalletAppVerdict {
+    /// The short label of a wallet-app row or finding, for example "Wrong signer".
+    public var label: String {
+        switch self {
+        case .genuine: return "Signed by the maker"
+        case .wrongSigner: return "Wrong signer"
+        case .altered: return "Changed after signing"
+        case .unconfirmed: return "Not confirmed"
         }
     }
 }
