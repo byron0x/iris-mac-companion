@@ -1,6 +1,6 @@
 # IRIS Browser Companion 0.5.0 store update
 
-The existing item aeamoplfjgalmokafhkcapgpbofinmfg has published version 0.4.0, and 0.4.1 was submitted for review on September 7, 2026. This document describes the 0.5.0 release candidate, not the currently distributed package.
+The existing item aeamoplfjgalmokafhkcapgpbofinmfg has published version 0.4.1. This document describes 0.5.0, submitted for review on December 29, 2026, not the currently distributed package.
 
 ## Name
 IRIS Browser Companion

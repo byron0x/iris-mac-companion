@@ -1,25 +1,26 @@
 {
-  "version": "0.4.0",
+  "version": "0.4.1",
   "extensionId": "aeamoplfjgalmokafhkcapgpbofinmfg",
   "status": "published",
-  "submittedOn": "2026-09-06",
+  "submittedOn": "2026-09-07",
   "automaticPublication": true,
-  "sha256": "c21b8896ac58d3221a362742a445069cc5cf4e3700985787fd955efd1e2504a1",
+  "sha256": "4457d2437d9951937be212ad2046820ac4cc27d8b279d83055250c2bc52c5fd3",
   "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAphSeddxi7tVJiSlESwrZFp+FkK5UwAxpC9OTLzhqP1YmwXql+atmwatG2dgeFmk4/DIWnMqU6yQzGKSBWwtRQSncP0k2W5OhcUMJf5rWMxmg1cKc80Ko58MdINDIHC++p5pIDPojtL9Ut79HWNA9/6qy60TtaOZIHgkWgyLxAYn1K13cwCOH5LiZcZWorBn9jiNq4eOwj/gX3+J0++QVOdZjyM3yLhjSiDhYPpSOV/xTtO2FtMh/Ua4JdhiToBEkydGrM4wwhKte1kocmPbdIwLKHXoKsyWhtaKvu8tz1xplczYqMu5G5YHO6cex7kO6IZ7bH9FK1oh7mG1ycq1CXQIDAQAB",
-  "publishedOn": "2026-09-07",
   "storeUrl": "https://chromewebstore.google.com/detail/aeamoplfjgalmokafhkcapgpbofinmfg",
+  "sourceCommit": "d6e4578",
+  "confirmedPublicOn": "2026-12-29",
   "pendingUpdate": {
-    "version": "0.4.1",
+    "version": "0.5.0",
     "status": "submitted-for-review",
-    "submittedOn": "2026-09-07",
+    "submittedOn": "2026-12-29",
     "automaticPublication": true,
-    "sha256": "4457d2437d9951937be212ad2046820ac4cc27d8b279d83055250c2bc52c5fd3",
-    "sourceCommit": "d6e4578",
+    "sha256": "797cd117d466c25b54c27e052d511b4327476f321ac116e086579e84c7d2554c",
+    "sourceCommit": "f1d5f28",
     "features": [
-      "Private scan completion receipts for optional IRIS UBAI bounties",
-      "Offline receipt retry without sending browsing history or findings",
+      "Known malicious extensions and fake wallets shown first",
+      "MetaMask's phishing list joins ScamSniffer's",
+      "Redesigned to match the IRIS web app",
       "No new browser permissions"
     ]
-  },
-  "sourceCommit": "05a307730c667e232d9e77cc00313cfd95970a1a"
+  }
 }
