@@ -2,6 +2,9 @@
 // Copyright © 2026 HANS Society Foundation. GPL-3.0-only.
 // Rebuilds the bundled threat data in ../data from the public sources, at their newest commits.
 //   node browser-extension/tools/build-data.mjs
+// After a change to data/safe-hosts.json alone, rebuild from the same source commits and Public Suffix List as
+// data/source.json records, so the diff shows only the effect of that change:
+//   node browser-extension/tools/build-data.mjs --pinned
 // Everything downloaded is data: it is read as JSON or text and never run. Files land in a fresh temporary
 // folder first; nothing in ../data changes unless every source downloads and passes the same checks the
 // extension uses for live updates.
@@ -43,6 +46,20 @@ async function download(folder) {
   return out;
 }
 
+// The files data/source.json records, fetched at their commits and checked against their recorded SHA-256.
+async function pinned() {
+  const source = JSON.parse(await readFile(join(DATA, 'source.json'), 'utf8'));
+  const out = {};
+  for (const item of [...source.phishing, ...source.extensions]) {
+    const bytes = await get(item.url);
+    if (sha256(bytes) !== item.sha256) throw Error(`${item.id}: the file at the recorded commit does not match its recorded SHA-256`);
+    out[item.id] = { bytes, commit: item.commit, committedAt: item.committedAt, url: item.url };
+  }
+  const psl = source.publicSuffixList;
+  out.psl = { rules: JSON.parse(await readFile(join(DATA, 'public-suffixes.json'), 'utf8')), url: psl.url, fetchedAt: psl.fetchedAt, sha256: psl.sha256 };
+  return out;
+}
+
 // Public Suffix List rules in punycode, ICANN and private sections both.
 export function pslRules(text) {
   const rules = [];
@@ -62,8 +79,8 @@ export function pslRules(text) {
 async function main() {
   const folder = await mkdtemp(join(tmpdir(), 'iris-threat-data-'));
   try {
-    const raw = await download(folder);
-    const rules = pslRules(raw.psl.bytes.toString('utf8'));
+    const raw = process.argv.includes('--pinned') ? await pinned() : await download(folder);
+    const rules = raw.psl.rules || pslRules(raw.psl.bytes.toString('utf8'));
     const own = JSON.parse(await readFile(join(DATA, 'safe-hosts.json'), 'utf8')).hosts;
     const mm = readMetaMask(JSON.parse(raw.metamask.bytes));
     const index = suffixIndex(rules), safe = safeList(own, mm.allow);
@@ -91,7 +108,7 @@ async function main() {
         meta('malext', { name: 'malext.io (malicious_extension_sentry)', home: 'https://github.com/toborrm9/malicious_extension_sentry', licence: 'CC-BY-4.0', count: malext.length }),
       ],
       extensionIds: ids.length,
-      publicSuffixList: { url: raw.psl.url, fetchedAt: raw.psl.fetchedAt, sha256: sha256(raw.psl.bytes), rules: rules.length, licence: 'MPL-2.0', licenceFile: 'data/PUBLIC-SUFFIX-LIST-LICENSE' },
+      publicSuffixList: { url: raw.psl.url, fetchedAt: raw.psl.fetchedAt, sha256: raw.psl.sha256 || sha256(raw.psl.bytes), rules: rules.length, licence: 'MPL-2.0', licenceFile: 'data/PUBLIC-SUFFIX-LIST-LICENSE' },
       neverBlocked: [...ss.dropped.map(x => ({ ...x, source: 'scamsniffer' })), ...mb.dropped.map(x => ({ ...x, source: 'metamask' }))],
     };
     await writeFile(join(DATA, 'crypto-phishing.json'), JSON.stringify(domains));

@@ -4,7 +4,7 @@ Manifest V3 companion for Chrome, Brave and Edge. Version 0.4.0 is published at 
 
 ## Browser security in one place
 
-- **Extensions.** One scan lists installed extensions in order of danger. An id on a public list of known malicious extensions is the top finding ("Known malicious extension"). An extension that uses the name of a well-known wallet without the id its maker publishes is "Not the real MetaMask" (or that wallet's name); the real ones say so quietly. Neither can be marked as trusted; both offer Turn off and Remove. Other extensions are reviewed by access: keep the ones you know, turn off or remove the rest. Turning off and trusting can be undone. Keep choices expire after 30 days or a version/permission change. Access is not a malware verdict, and an extension on no list can still be harmful.
+- **Extensions.** One scan lists installed extensions in order of danger. An id on a public list of known malicious extensions is the top finding ("Known malicious extension"). An extension that uses the name of a well-known wallet without the id its maker publishes is "Not the real MetaMask" (or that wallet's name); the real ones say so quietly. Wallets named with an ordinary word (Rainbow, Talisman, Core, Petra, Slush, Trust Wallet) are compared only when the extension's name also says wallet, crypto or similar, so an unrelated "Rainbow" is never accused. Neither can be marked as trusted; both offer Turn off and Remove. Other extensions are reviewed by access: keep the ones you know, turn off or remove the rest. Turning off and trusting can be undone. Keep choices expire after 30 days or a version/permission change. Access is not a malware verdict, and an extension on no list can still be harmful.
 - **Recent sites.** The scan compares up to 5,000 history entries from seven days with the scam lists on this computer, only on a click. Only matched hostnames are saved locally, for seven days.
 - **Block known scam sites (Pro).** Declarative rules block top-level navigation to listed hostnames and the names below them before the request leaves the browser, then show a warning page with Go back as the main action and next steps. Up to 100 already-open tabs are checked when protection is turned on; those warnings say the site was already open. There is no "continue anyway"; turning protection off is the way past a listing.
 - **Watch for extension changes (Pro).** Browser events update a count on the toolbar icon even when the page is closed.
@@ -19,14 +19,20 @@ Manifest V3 companion for Chrome, Brave and Edge. Version 0.4.0 is published at 
 | Malicious extension ids | chrome-mal-ids (The Privacy Commons Institute) and malext.io's malicious_extension_sentry | CC BY 4.0 | `data/malicious-extensions.json` (merged) |
 | Wallet ids | Each maker's own download page, linked per wallet | | `data/wallets.json` |
 
-ScamSniffer's list names whole hosting services (Google Sites, Cloudflare R2, IPFS gateways), and a block rule covers every name below a host, so those entries would block every site on the service. A host that is a public suffix, on MetaMask's allowlist (or below an entry there) or on the short own list of shared platforms is therefore never blocked, at build time and again on every update. A listing with a path is dropped, never cut back to its host. Listed tenants such as `something.r2.dev` stay blocked. `data/source.json` records each source's commit, SHA-256, counts and every host that was left out with the reason.
+ScamSniffer's list names whole hosting services (Google Sites, Cloudflare R2, IPFS gateways), and a block rule covers every name below a host, so those entries would block every site on the service. A host that is a public suffix, on MetaMask's allowlist (or below an entry there) or on the short own list is therefore never blocked, at build time and again on every update. The own list holds shared platforms and a few real, active businesses that one source listed by mistake (velodrome.finance and coinw.com, which only ScamSniffer's delayed list names), each with its reason. A listing with a path is dropped, never cut back to its host. Listed tenants such as `something.r2.dev` stay blocked. `data/source.json` records each source's commit, SHA-256, counts and every host that was left out with the reason.
 
 With protection on, the lists update from fixed raw.githubusercontent.com addresses: ScamSniffer hourly, MetaMask and the extension lists every 6 hours (MetaMask's file changes about a hundred times a day). Requests are simple GETs revalidated by the browser cache; an unchanged file is recognised by its hash. A download that is malformed, empty, or more than 10% smaller or larger than the last accepted one is held back and the last good list keeps protecting; a held list is taken once its size has stayed within 10% of itself for 3 days. Updates are data, never code. A new release drops downloads older than its own snapshot, and an update from 0.4 replaces the old unfiltered rules.
 
-Rebuild the bundled data from the newest upstream commits (downloads about 30 MB, checks the sizes, writes `data/`):
+Rebuild the bundled data from the newest upstream commits (downloads about 30 MB, checks the sizes, writes `data/`). After a change to `data/safe-hosts.json` alone, `--pinned` rebuilds from the commits `data/source.json` records, so the diff shows only that change:
 
 ```sh
-node browser-extension/tools/build-data.mjs
+node browser-extension/tools/build-data.mjs [--pinned]
+```
+
+Then check that no real crypto service is blocked. The check reads DefiLlama's public protocol directory (about 3,900 sites with the value locked in each), lists every blocked site with its value and the source that lists it, and fails when a site with $1 million or more is blocked and not decided: a real service goes in `data/safe-hosts.json`, a decision to keep one blocked in `tools/real-sites-reviewed.json`. `tests/real-sites.test.mjs` also holds 371 popular sites that must never be blocked. Neither is part of the package.
+
+```sh
+node browser-extension/tools/check-real-sites.mjs
 ```
 
 With about 474,000 hosts, Chrome holds the list as 474 dynamic rules (limit 30,000 rules). Reading the rules back takes seconds, so each install also stores the hosts in 256 hashed buckets in IndexedDB; the warning page reads two or three buckets. The buckets are cleared before the rules change and written after, so a warning never trusts a stale copy.

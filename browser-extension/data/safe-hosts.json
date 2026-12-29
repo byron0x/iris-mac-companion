@@ -1,5 +1,5 @@
 {
-  "about": "Hosts IRIS never blocks, because many unrelated sites share each one. Only the host itself (and the names above it) is protected: a listed site below it, such as someone.godaddysites.com, is still blocked. Public suffixes (publicsuffix.org) and MetaMask's allowlist are handled separately and are not repeated here.",
+  "about": "Hosts IRIS never blocks, each with the reason: shared platforms, where many unrelated sites live on one host, and a few real, active businesses that one source listed by mistake, checked by hand (tools/check-real-sites.mjs finds candidates). Only the host itself (and the names above it) is protected: a listed site below it, such as someone.godaddysites.com, is still blocked. Public suffixes (publicsuffix.org) and MetaMask's allowlist are handled separately and are not repeated here.",
   "checkedAt": "2026-12-29",
   "hosts": [
     { "host": "sites.google.com", "reason": "Google Sites: every site is a path on this host." },
@@ -60,6 +60,10 @@
     { "host": "snip.ly", "reason": "Sniply short links: every link starts here." },
     { "host": "lc.cx", "reason": "lc.cx short links: every link starts here." },
     { "host": "rebrand.ly", "reason": "Rebrandly short links: every link starts here." },
-    { "host": "magic.ly", "reason": "Magic.ly link-in-bio pages: every profile is a path on this host." }
+    { "host": "magic.ly", "reason": "Magic.ly link-in-bio pages: every profile is a path on this host." },
+    { "host": "velodrome.finance", "reason": "Velodrome Finance, an active exchange on Optimism and other networks (DefiLlama lists over $1 million locked, 29 Dec 2026). Only ScamSniffer’s delayed list names it; MetaMask’s current list does not. Look-alikes such as claim-velodrome.finance stay blocked." },
+    { "host": "www.velodrome.finance", "reason": "Velodrome Finance’s www address." },
+    { "host": "www.coinw.com", "reason": "CoinW, an active crypto exchange (DefiLlama lists over $1 million in reserves, 29 Dec 2026). Only ScamSniffer’s delayed list names it; MetaMask’s current list does not. Look-alikes such as cn-coinw.com stay blocked." },
+    { "host": "coinw.com", "reason": "CoinW’s main domain." }
   ]
 }

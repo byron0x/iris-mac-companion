@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "builtAt": "2026-12-29T10:31:23.422Z",
+  "builtAt": "2026-12-29T12:02:30.555Z",
   "updatedAt": 1798536092000,
-  "domains": 473786,
+  "domains": 473784,
   "scope": "Listed hosts and every name below them. Public suffixes, shared platforms and allowlisted sites are never blocked. A snapshot: newer and unlisted scams will be missed.",
   "phishing": [
     {
@@ -12,7 +12,7 @@
       "licence": "GPL-3.0",
       "licenceFile": "data/SCAMSNIFFER-LICENSE",
       "delayDays": 7,
-      "count": 367766,
+      "count": 367764,
       "invalid": 62,
       "url": "https://raw.githubusercontent.com/scamsniffer/scam-database/4f2ecb88f2666266817c67b00658041964dd92c3/blacklist/domains.json",
       "commit": "4f2ecb88f2666266817c67b00658041964dd92c3",
@@ -445,6 +445,11 @@
       "source": "scamsniffer"
     },
     {
+      "host": "velodrome.finance",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
       "host": "vote-ondo.eth.limo",
       "reason": "public suffix",
       "source": "scamsniffer"
@@ -461,6 +466,11 @@
     },
     {
       "host": "wp.me",
+      "reason": "safe list",
+      "source": "scamsniffer"
+    },
+    {
+      "host": "www.coinw.com",
       "reason": "safe list",
       "source": "scamsniffer"
     },
