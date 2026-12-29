@@ -1,0 +1,44 @@
+IRIS browser companion: third-party data, fonts and design files
+================================================================
+
+The IRIS browser companion is GPL-3.0 (see LICENSE). It bundles the following. Source commits, file hashes and
+counts for every data snapshot are in data/source.json; tools/build-data.mjs rebuilds them.
+
+Scam site lists (data/crypto-phishing.json, merged and filtered)
+- ScamSniffer scam-database, https://github.com/scamsniffer/scam-database
+  GPL-3.0, full text in data/SCAMSNIFFER-LICENSE. The public feed is delayed by 7 days.
+- MetaMask eth-phishing-detect, https://github.com/MetaMask/eth-phishing-detect
+  "Don't Be a Dick" Public License 1.2, Copyright (C) 2018 kumavis; full text in data/METAMASK-LICENSE.
+  Its blocklist and allowlist (data/metamask-allowlist.json) are used. Thank you to MetaMask and its
+  contributors for publishing this list.
+Changes: both lists are merged; entries with a path, a port or an invalid host are dropped; hosts that are
+public suffixes, shared platforms (data/safe-hosts.json) or on MetaMask's allowlist are never blocked.
+
+Public Suffix List (data/public-suffixes.json)
+- https://publicsuffix.org/list/, Mozilla Public License 2.0, full text in data/PUBLIC-SUFFIX-LIST-LICENSE.
+  Rules converted to punycode; no other change.
+
+Known malicious extension ids (data/malicious-extensions.json, merged)
+- Modified from: Extension IOC data sourced from chrome-mal-ids by The Privacy Commons Institute
+  https://github.com/The-Privacy-Commons-Institute/chrome-mal-ids
+  Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  Copyright (c) 2021-2026 Mallory Bowes Brown and contributors.
+- Modified from: Extension IOC data from malext.io (malicious_extension_sentry), licensed under CC BY 4.0.
+  https://github.com/toborrm9/malicious_extension_sentry
+  Copyright (c) 2026 toborrm9.
+Changes: only the extension ids are kept (names, tags and notes are dropped); the two lists are merged.
+Neither source endorses IRIS.
+
+Wallet ids (data/wallets.json)
+- Store ids as published by each wallet maker on its own download page, linked in the file. Wallet names are
+  trademarks of their owners and are used only to tell people whether an installed extension is the real one.
+
+Fonts (assets/fonts)
+- Funnel Display and Funnel Sans, SIL Open Font License 1.1 (assets/fonts/OFL-funnel-display.txt,
+  assets/fonts/OFL-funnel-sans.txt).
+- IBM Plex Mono, SIL Open Font License 1.1 (assets/fonts/OFL-ibm-plex-mono.txt).
+
+Design files
+- iris-light.css, iris-mode.js, iris-stage.js, iris-motion.js and the pictures in assets/ are exact copies from
+  the IRIS web app (byron0x/undercoveriris-app); tests/design-copies.test.mjs records their origin commit and
+  SHA-256.
