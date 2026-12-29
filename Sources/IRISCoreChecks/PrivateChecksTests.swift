@@ -579,11 +579,15 @@ final class PrivateChecks {
             try checkEqual(broken.state, .broken); try checkEqual(broken.verifiedTeam, team) // still traced to its team: "changed after signing"
             print("NOTE: a Developer ID app from /Applications was copied to a temporary folder and read.")
         } else { print("NOTE: no small Developer ID app in /Applications; the Apple-signed copy case was not run.") }
-        // On a test server: every app its owner installed must read as signed, or false alarms would follow.
+        // On a test server: well-known apps must read as properly signed, or false alarms would follow.
         if ProcessInfo.processInfo.environment["CI"] != nil {
-            let apps = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: "/Applications"), includingPropertiesForKeys: [.isSymbolicLinkKey])
-                .filter { $0.pathExtension == "app" && !$0.lastPathComponent.hasPrefix("Xcode") && (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true }
-            for app in apps { print("NOTE: \(app.lastPathComponent) reads as \(WalletAppCheck.signature(of: app).state).") }
+            for name in ["Google Chrome", "Firefox", "Microsoft Edge"] {
+                let app = URL(fileURLWithPath: "/Applications/\(name).app")
+                guard FileManager.default.fileExists(atPath: app.path) else { continue }
+                let start = Date(), state = WalletAppCheck.signature(of: app).state
+                print("NOTE: \(name) reads as \(state) (\(Int(Date().timeIntervalSince(start))) s).")
+                try checkEqual(state, .valid)
+            }
         }
         // 4. The real Ledger Wallet on this Mac, when it is installed (read-only).
         let ledger = URL(fileURLWithPath: "/Applications/Ledger Wallet.app")
